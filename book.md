@@ -76,7 +76,7 @@ An operation whose place in the record's process cannot be found in the code is 
 ## 3. Scenarios
 
 A scenario is a verified example for the book: "given" these commands were accepted, "when" this request, "then" this outcome. It is declared
-**as data**, not as a test method (`Deedwork.Core.Testing`): the record the book reads is produced from the declarations and does not depend on
+as data, not as a test method (`Deedwork.Core.Testing`): the record the book reads is produced from the declarations and does not depend on
 the order the tests run in; the coverage check reads the declarations at build time (section 5).
 
 ```csharp
@@ -145,7 +145,7 @@ public sealed class LibraryScenarioTests() : ScenarioTests<LibraryDb>(host: "../
 - `access`: whether the test setup has the application's real access policy (`Checked`) or not (`Unchecked`). There is no default.
   The `AccessDeclarationHolds` test compares the declaration with the setup (with `Checked` the policy cannot be `AllowAll`, which lets everyone
   through).
-- `Start`: sets up the test application; `scenario` holds the runner's registrations (ids, clock, person) and is applied **after** the setup's
+- `Start`: sets up the test application; `scenario` holds the runner's registrations (ids, clock, person) and is applied after the setup's
   own registrations.
 
 A scenario does not replace the pure rule test (`XRule.Decide`, no database): the rule test is fast and detailed, the scenario is the example
@@ -214,7 +214,7 @@ several files to the same host; the book merges every `*.json` in the folder.
 
 - **Only the `RecordIsCurrent` test writes it**, and normally it does not write but compares: if the file is not the declarations byte for byte
   it fails and names the first difference. To update it: `DEEDWORK_SCENARIOS_UPDATE=1 dotnet test --filter "FullyQualifiedName~RecordIsCurrent"`.
-  In this mode every scenario runs first; **only if all pass** is the whole file written again (temporary file, then move); if one fails
+  In this mode every scenario runs first; only if all pass is the whole file written again (temporary file, then move); if one fails
   nothing is written and the failing ones are listed.
 - The file goes into the repository (it is the book's source) and not into the published output (it is removed from `Content` and `None`).
 - If the file is out of date (an operation or rule the catalog does not know) or unreadable, the book shows no examples and says so in the

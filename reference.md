@@ -121,40 +121,63 @@ and calls `EnsureReady(dbSettings.Schema)` at startup (`dbSettings = builder.Rea
 in development and only checks in other environments; an application that has a seed record extends this). Whether migrations are applied
 has no default: the caller always chooses (in production, migrations must not be applied silently at startup). Before the migration and the seed record,
 call `app.Services.GetService<IStartupValidator>()?.Validate()` (right after `builder.Build()`): the framework's startup checks
-(`ValidateOnStart`) normally run inside `app.Run`; a broken setup should not write to the database first (the sample host does it this way). If you forget the database's line (`AddDeedworkSqlite()` /
+(`ValidateOnStart`) normally run inside `app.Run`; a broken setup should not write to the database first. If you forget the database's line (`AddDeedworkSqlite()` /
 `AddDeedworkPostgreSql()`), the application stops at startup (with the context's name, its provider and the line to add). An execution strategy that retries on a transient error
 (`UseNpgsql(…, o => o.EnableRetryOnFailure())`; Aspire's EF component turns it on by default) also stops startup: the command pipeline
 opens its own transaction, and EF does not run a transaction opened by the user with this strategy. A conflict returns 409; retrying is the caller's job. In Aspire,
 `DisableRetry = true`. The framework (`Deedwork.Core`,
 `Deedwork.Messaging`, `Deedwork.Core.Web`) knows no provider name or SQL dialect: for everything that varies by provider, it asks the `IProviderSupport`
-in the provider's package (does it sequence writes, "insert if absent"); another provider adds its own package with `AddDeedworkProviderSupport(…)`. The sample application and the test application are two examples of this setup.
+in the provider's package (does it sequence writes, "insert if absent"); another provider adds its own package with `AddDeedworkProviderSupport(…)`.
 
 ## Developer tools and the catalog
 
 `AppCatalog.From(services)` gives the application's catalog: commands and queries (fields, tags,
 static checks, result, module, the command's named rules, the records a query reads, its place on the screen), events (the entities they create and change, tags, which commands
-produce them) and modules. Only types and names; no record data. **Add-ons** add their own information with `ICatalogContributor` in `Deedwork.DevTools.Abstractions`
+produce them) and modules. Only types and names; no record data. With the `Deedwork.Core.Web.DevTools` package,
+`app.MapDeedworkDevTools()` opens the catalog as `/_deedwork/catalog` (page) and `/_deedwork/catalog.json`, and the architecture diagram as `/_deedwork/architecture`;
+it is mapped only in the development environment and answers only requests from this machine (the far end of the connection is local and `Host` is local; since the client
+writes `Host`, it alone is not enough; a request that reaches an application running in a container from the machine's browser is not counted as local either).
+
+### Add-ons
+
+Add-ons add their own information with `ICatalogContributor` in `Deedwork.DevTools.Abstractions`
 (`TryAddEnumerable` in the registration; it does not run if you do not turn the tools on): a table in the catalog (messaging: publications, subscribers,
 notices, recipients; cache: cached queries, key, lifetime, the change that invalidates; API: the endpoints it opens), a badge on a box in the architecture
 ("cached", "API") and a link between two boxes (cache: record → query "invalidates on change"), another starter in a flow (the API client).
-The tools merge the catalog with the contributions (`DevCatalog.From(services)`) and draw the add-on without knowing it. With the `Deedwork.Core.Web.DevTools` package,
-`app.MapDeedworkDevTools()` opens the catalog as `/_deedwork/catalog` (page) and `/_deedwork/catalog.json`, and the architecture diagram as `/_deedwork/architecture`;
-it is mapped only in the development environment and answers only requests from this machine (the far end of the connection is local and `Host` is local; since the client
-writes `Host`, it alone is not enough; a request that reaches an application running in a container from the machine's browser is not counted as local either). **Actions:** add-ons add
-a button above the catalog page with `IDevToolsActions` (messaging: "Run a round now" per module: one round of the send and inbox loops,
+The tools merge the catalog with the contributions (`DevCatalog.From(services)`) and draw the add-on without knowing it.
+
+### Actions
+
+Add-ons add a button above the catalog page with `IDevToolsActions` (messaging: "Run a round now" per module: one round of the send and inbox loops,
 without waiting for the periodic scan; a retry wait that has not expired continues). Submission is `POST /_deedwork/actions/{name}`; only from the same origin
-(`Sec-Fetch-Site: same-origin`, or else `Origin`): the local address check does not protect against another site's form. The result is on a separate page. The **catalog page** is tabbed cards (the data is written on the server; a small script selects the tabs, and without the script all sections appear one under another): commands
+(`Sec-Fetch-Site: same-origin`, or else `Origin`): the local address check does not protect against another site's form. The result is on a separate page.
+
+### The catalog page
+
+The catalog page is tabbed cards (the data is written on the server; a small script selects the tabs, and without the script all sections appear one under another): commands
 and queries (per module; fields, the events it produces, rules, the records it reads, badges: "UI" has a place on the screen, "API", "cached",
 "reads incomplete"), records ("what touches it": the events that create and change it and their commands, the queries that read it, add-ons' links; the framework's
-tables in a separate, faded card), events and the add-ons' tables. The architecture page shows the **overview** at first
-(modules and external systems; numbered arrows between them, grouped by kind: "notices: 4", "publications: 1"); clicking a box leads to the **focus
-view**: the inside of the module (command → event → record, record → query "reads", notice from an external system → subscriber → command, event → publication, an event the command expects on rejection → command "retries";
-the framework's tables if requested, gray and dashed) or two steps before and after an item. **Flows** (below the overview or from a command's focus): an end-to-end sequence diagram from a starting point, with lanes
+tables in a separate, faded card), events and the add-ons' tables.
+
+### The architecture page
+
+The architecture page shows the overview at first
+(modules and external systems; numbered arrows between them, grouped by kind: "notices: 4", "publications: 1"); clicking a box leads to the focus
+view: the inside of the module (command → event → record, record → query "reads", notice from an external system → subscriber → command, event → publication, an event the command expects on rejection → command "retries";
+the framework's tables if requested, gray and dashed) or two steps before and after an item.
+
+### Flows
+
+Flows (below the overview or from a command's focus) are end-to-end sequence diagrams from a starting point, with lanes
 user / modules / external systems; the events a command produces and its named rules in the command's task box (each on a separate line: the code and its positive name or
 the rejection message); where the user's waiting ends, publication in the background, the reply that comes immediately to the request and "what may come
 later" (without claiming an order). The starting points are commands that have a place on the screen (all commands if the application has no screens, and those that an add-on has an entry for, e.g. one the API opens) and notices that arrive by themselves; the order information comes from the notice
-annotations (`[RespondsTo]`, `[Follows]`, `[Unprompted]`; see the Messaging page). The address is shareable (`?focus=command:StartPayment`,
-`?flow=command:StartPayment`). **The map of user flows** (from the list below the overview, `?userflow=ShoppingFlow`): every screen of the flow is a box (the start highlighted; its type, its name in the address, its query or command), every transition a labeled arrow: the button's name,
+annotations (`[RespondsTo]`, `[Follows]`, `[Unprompted]`; [Messaging: when a notice arrives](/messaging#when-a-notice-arrives-notes)). The address is shareable (`?focus=command:StartPayment`,
+`?flow=command:StartPayment`).
+
+### The map of user flows
+
+The map of a user flow (from the list below the overview, `?userflow=ShoppingFlow`) draws every screen of the flow as a box (the start highlighted; its type, its name in the address, its query or command), every transition as a labeled arrow: the button's name,
 the command that runs on the transition and the result ("succeeded", "rejected: InStock", "list empty", "back", "cancel"); rejection and conflict are orange, back and cancel dashed.
 The box of a screen that runs a command leads to that command's focus. The data comes from the flow table generated at build time (`AppCatalog.UserFlows`). The framework's own parts (operator commands, event log, messaging tables) are shown if requested. The layout is done in the browser by the embedded ELK (layered, left to right, right-angle arrows); the page's
 script runs under a strict security rule and writes the data only as text. The external file and its license: the package's `THIRD-PARTY-NOTICES.md` and `licenses/elkjs-EPL-2.0.md`.
@@ -165,11 +188,11 @@ At `/_deedwork/chain?q=…` you type an event id, a correlation, a message id, a
 the steps of that piece of work come from all modules as a tree: the event (type, time, who, channel, trace id) → publication → delivery per recipient (status, attempts,
 last error type) → the other side's inbox row (status, reason, receipt) → the events it causes. The link is built from the correlation and cause
 fields in the event log (`EventLogRow.CorrelationId`, `CausationId`, `Channel`, `TraceParent`). The data of the event and of the incoming message is hidden
-by default; "Show data" asks for that step's separately (the Telemetry page, personal data). The framework's packages add steps to the chain (`ITrailContributor`,
+by default; "Show data" asks for that step's separately ([Telemetry: rules](/telemetry#rules), personal data). The framework's packages add steps to the chain (`ITrailContributor`,
 internal: a third-party package cannot add steps).
 The five indexes the chain looks up (in the event log correlation+id, in the publication record correlation, in the inbox correlation, message
 id and receipt) are **optional**: an application that uses the screen turns them on with `modelBuilder.UseDeedworkModel(features, o => o.TrailIndexes = true)` (if it uses migrations it adds a
-migration; the sample turns it on). An application that does not turn it on does not update these indexes on every write (five indexes measurably increase the write-ahead log per command on PostgreSQL and the command time on SQLite); the screen still works and scans the table on large data. A package that adds steps to the chain binds its own record's index to the same option with `[TrailIndex]`.
+migration). An application that does not turn it on does not update these indexes on every write (five indexes measurably increase the write-ahead log per command on PostgreSQL and the command time on SQLite); the screen still works and scans the table on large data. A package that adds steps to the chain binds its own record's index to the same option with `[TrailIndex]`.
 
 ### The application's book
 
@@ -221,9 +244,9 @@ a few milliseconds; while the file is rewritten, a few seconds (the application 
 ### Analyzers and generators
 
 `Deedwork.Core.Analyzers` collects "which events does this command produce" and "which commands does this subscriber run" at build time; the same
-analyzers catch `FindAsync` lookups (the Messaging page, the section on a record that is not found) and perform the build-time checks (DW001-DW069, except the cache's DW013-DW018 and DW060).
+analyzers catch `FindAsync` lookups ([Messaging: a record that is not found](/messaging#a-record-that-is-not-found-without-developer-work)) and perform the build-time checks (DW001-DW069, except the cache's DW013-DW018 and DW060).
 
-#### The generated information is a table, not an assembly attribute
+#### Where the generated information is kept
 
 The links the generators find (command → event, expected event, follow-up work,
 named rule; subscriber → command; the cache's dependencies) are in the static arrays of a generated class in the assembly (`Deedwork.Core.Generated.DeedworkTables`,
@@ -279,14 +302,14 @@ migration set; the application keeps the set of the provider it uses in producti
 - **More than one provider:** the context stays single (for example `AppDb`), and the migration sets are in a separate
   project per provider (for example `App.Migrations.Sqlite`, `App.Migrations.PostgreSql`). The context chooses the set of the provider it is opened with in `OnConfiguring`
   itself (`MigrationsAssembly`); web, console, tests, and the migration tools use the same set, and an unrecognized provider is an explicit error. The application project
-  references the migration projects (loaded at runtime). The web sample opens on PostgreSQL if `Db:PostgreSql` (a connection string) is given, and on SQLite otherwise.
-- Adding a migration: `dotnet dotnet-ef migrations add <Name> --project <migrations project> --output-dir Migrations` (in the sample, twice, once for each of the two providers;
+  references the migration projects (loaded at runtime). For example, an application can open on PostgreSQL when `Db:PostgreSql` (a connection string) is given and on SQLite otherwise.
+- Adding a migration: `dotnet dotnet-ef migrations add <Name> --project <migrations project> --output-dir Migrations` (once per migrations project, so twice with two providers;
   pin the tool's version in your repository with a local tool manifest: `dotnet-tools.json`, `dotnet tool restore`). The migrations project references `Microsoft.EntityFrameworkCore.Design`
   (`PrivateAssets="all"`) and an `IDesignTimeDbContextFactory` that creates the context with its own provider; the migrations folder counts as
   generated code in `.editorconfig` (`generated_code = true`).
 - **The seed record and more than one instance:** the migration lock puts the migrations in order, but it does not insert the application's seed record. If two
-  instances that start at the same time both see "no row" and both insert, the second gets a key violation; the sample catches this and, if the row now exists, continues startup.
-  An application that writes a seed record must do the same (the race does not show on SQLite, but it does on PostgreSQL).
+  instances that start at the same time both see "no row" and both insert, the second gets a key violation. An application that writes a seed record catches this violation and, if the row now exists,
+  continues startup (the race does not show on SQLite, but it does on PostgreSQL).
 - Startup: `db.EnsureReady(dbSettings.Schema)`. If the context has no migration, the schema is created directly from the current model (tests and experiments).
   If it has migrations, it depends on the `Db:Schema` setting: `apply` applies the migrations that have not been applied (with EF's database lock), `verify` only checks.
   If you do not give it, it is `apply` in development and `verify` elsewhere: in production a separate deployment step applies the migrations (migration bundle:
@@ -308,8 +331,8 @@ migration set; the application keeps the set of the provider it uses in producti
   ```
 
   Run the commands; if the release note asks for a data step (converting old rows), add it to the generated migration. The framework finds the migration projects from the context's migration
-  snapshots (the running provider's first); if it does not find the path in the repository, it writes a placeholder instead. The difference is computed only on this error path:
-  a healthy startup pays nothing.
+  snapshots (the running provider's first); if it does not find the path in the repository, it writes a placeholder instead. The difference is computed only on this error path,
+  never on a healthy startup.
 - **Data steps without provider-specific SQL** (`MigrationSteps`, `using Deedwork.Core;` in the migration): the helpers produce EF's own migration operations, and each
   provider's generator writes the SQL.
 
@@ -343,15 +366,15 @@ A round that gives an error is not a stall (`deedwork.database` reports a databa
 the type of the exception, and the message is not written; the schema is not checked (`EnsureReady` checks it at startup). The addresses open without a session (a probe cannot sign in): the
 application's default authorization rule "every address needs sign-in" does not close them either (if the authorization middleware runs after routing:
 `UseRouting` → `UseAuthorization`; if it runs before, no endpoint has been selected and the anonymous-access marker is not seen); the body is only the status name, and whoever wants to restrict it does so by limiting the host
-or port (`RequireHost`). An application that does not open them sets up nothing; for one that does, the cost is as many round trips as there are contexts per probe. The sample host opens them, and Aspire
-probes with `WithHttpHealthCheck("/health")`.
+or port (`RequireHost`). An application that does not open them sets up nothing; for one that does, the cost is as many round trips as there are contexts per probe. Aspire
+probes readiness with `WithHttpHealthCheck("/health")`.
 
 ## Versioning policy
 
 The first package is **0.99.0**; the version stays
 **0.x** until 1.0. The public surface is recorded at 0.99 (PublicApiAnalyzers: `PublicAPI.Shipped.txt` and
 `PublicAPI.Unshipped.txt` per package). Within 0.x an intermediate release can be breaking: a breaking change is
-written as "breaking" in the release note, and the note gives a migration path. The 1.x numbers seen in earlier notes (1.0-1.34) were moved to 0.x; their contents are the same.
+written as "breaking" in the release note, and the note gives a migration path.
 **From 1.0** the rule becomes binding: an intermediate release only adds (a new member on the public surface as an `init` property, an interface member with a default body),
 what is to be removed first becomes `[Obsolete("… since version …; use … instead")]` and is removed in the major version. The packages are tied to each other by exact version (all are used at the same
 version). The version of the telemetry names is separate from the package version (`DeedworkTelemetry.Version`, `DeedworkCachingTelemetry.Version`; it increases when a name or
@@ -361,13 +384,13 @@ a tag changes).
 
 If the documents and the code diverge, the order is as follows; the upper one overrides the lower:
 1. Behavior verified by tests (code + tests): this is what really happens.
-2. The screens standard page → "Decisions"; `CHANGELOG.md`: the release notes (the record of a decision taken and of a change).
-3. The other sections of the screens standard page and this Reference: explanation.
-4. Explanations specific to the sample application.
+2. [The screens standard: decisions](/ui-standard#11-decisions) and the [release notes](/changelog) (the record of a decision taken and of a change).
+3. The other sections of the screens standard and this Reference: explanation.
+4. Examples (the course and student examples in these pages, [the sample application's book](/sample-book/en/)): illustration only.
 
 ## Anatomy of a slice
 
-The code examples below are taken from the sample application (course/student).
+The code examples below are taken from the sample application (course enrolment; [its book](/sample-book/en/) shows the whole application).
 
 `<Action>.cs` is pure; it uses nothing except `Deedwork.Core` (ICommand, Decision, IEvent, attributes) and the application's domain project.
 The one exception is the screen attributes: `[Page(List = …)]` and `[Pick(…)]` can refer to the query type of another slice
@@ -381,7 +404,7 @@ and with increasing ids; if one cannot be applied, none is written. Acceptance w
 is needed, the rule says the reason with `Decision.Reject`. A command writes at most `Deedwork:MaxEventsPerCommand` (default 10) events
 ("Concurrency → Operations"). Work whose count comes from stored data is not done in a single command: the decision writes its event and asks for **follow-up work**
 (`Decision.Emit(new CourseArchived(id)).FollowUp(new UnsubscribeStudentsWork(id))`); the steps of the follow-up work remove the students piece by piece,
-and when the work is done it writes "completed" ([Common mistakes and good practices](/best-practices); the messaging inbox is required: the Messaging page, "Follow-up work").
+and when the work is done it writes "completed" ([Common mistakes and good practices](/best-practices); the messaging inbox is required: [Messaging: follow-up work](/messaging#follow-up-work)).
 
 ### Rules are named
 
@@ -401,10 +424,10 @@ public static class SubscribeStudentToCourseRule
         …
     }
 }
-// message that carries a value: the text of the rule is the template, the value is given with the rejection; the translation translates the template and places the value in the language's format (Auth, GrantRequest)
+// message that carries a value: the text of the rule is the template, the value is given with the rejection; the translation translates the template and places the value in the language's format
 public static readonly Rule RequestKnown = new("'{request}' is not a command or query registered in the application");
 return Decision.Reject(RoleRules.RequestKnown, ("request", request));
-// optional positive name: the catalog and the diagram show it instead of the message (test application, ArchiveTeamRule)
+// optional positive name: the catalog and the diagram show it instead of the message
 public static readonly Rule TeamActive = new("Team is not active") { Label = "Team must be active" };
 ```
 
@@ -418,10 +441,9 @@ public static readonly Rule TeamActive = new("Team is not active") { Label = "Te
   the rejection of an incoming message (`DeedworkInboxMessageRejected`) stores the code. `RetryOn` also works with a named rejection.
 - **An unnamed rejection** (`Decision.Reject("…")`) has no code; the catalog does not list it, and the scenario coverage check and the book cannot see it. `DW019`
   is an **error** by default (a project that writes unnamed rejections on purpose turns it off in `.editorconfig` or uses a `#pragma` with its reason in place). A rule created without a code outside a field or property initializer is a build error (`DW020`: the code would be the member's name).
-- **Cost:** none on the accept path (the allocation budgets of the single gate and the pipeline did not change); per rejection
+- **Cost:** none on the accept path (no allocation on the single gate or the pipeline); per rejection
   a few bytes (the rule in the rejection record, the code field in the outcome), the same for named and unnamed rejections. The rule is a static field, not built per rejection. The command → rule table
-  is not a build attribute but a generated type found by name: creating a context scans all the attributes of the assembly on every command
-  (every attribute allocates), so an attribute per rule would load every command.
+  is in the generated tables ([Where the generated information is kept](#where-the-generated-information-is-kept)).
 
 ### Apply and Create only map; the calculation and the decision are in the rule, and the event carries the result
 
@@ -433,14 +455,14 @@ and a condition, a time derived from another field (`At + Lifetime`), a sort key
 key (`CodeOrder`) and the numbering sequence's next code (`NextCode`), `SignInFailed` carries the new value of the failed sign-in counter and the lock
 (`FailedSignIns`, `LockedUntil`), `SignedIn` carries the token's expiry (`ExpiresAt`), `MemberAdded` carries the sort key of the membership list (`ListOrder`).
 So a reader of the event log sees what happened without repeating the calculation; the calculation is tested in the rule's test (`Decide` → expected event).
-Checked at build time by `DW008` (table below); off by default in the framework, and the application can turn it on. On in the samples and the test applications.
+Checked at build time by `DW008` (table below); off by default, and the application can turn it on.
 
 `<Action>Handler.cs` is the shell, `ICommandHandler<Action>`: load the entities → (when creating) take a new id from `IIdProvider<TId>` → `Rule.Decide` → return the decision.
 The transaction, the `Apply` of the events, the event log, SaveChanges, and the conflict mapping are inside `CommandPipeline<TDb>.Execute` (Deedwork.Core).
 The handler does not call `Apply`, so it cannot forget: the pipeline (`EventEffects`) loads the `Apply(entity…)` parameters of every accepted event
 from the ids in the event (`Apply(Course course)` + `CourseId` → that course; two records of the same type by parameter name:
 `Apply(Course from, Course to)` ↔ `FromCourseId`, `ToCourseId`). The event carries the id of every record it changes and creates in a field that cannot be empty
-(see "Records are keyed by id" below); a record whose id is not in the event is not changed, and it gives an error. The record of an id that is named in the event but does not
+(see [Records are keyed by id](#records-are-keyed-by-id-the-framework-enforces-this) below); a record whose id is not in the event is not changed, and it gives an error. The record of an id that is named in the event but does not
 enter `Apply` must exist at the end of the transaction; if an event that creates a record forgets to write `Create()`, an exception is thrown and nothing
 is saved. You can write `Apply` and `Create` as instance or static (`static`) methods: an effect that does not use the event's data (`CourseArchived`: sets the course to
 "archived") is static.
@@ -449,7 +471,7 @@ is saved. You can write `Apply` and `Create` as instance or static (`static`) me
 
 `pipeline.Execute` runs the slice (reading and the decision) **outside** the database transaction; the transaction
 is opened only for an accepted decision, for the effects, authorization, the event log, and saving. You write external sources (`IExternalSource`, `Deedwork.External`) and slow calculations in the slice in
-natural order; the guard checks at write time that what was read has not changed in the meantime (see "Concurrency" below). A source is a class and an
+natural order; the guard checks at write time that what was read has not changed in the meantime (see [Concurrency](#concurrency) below). A source is a class and an
 attribute; you write no registration line: `[ExternalSource(TimeoutSeconds = 2)] public sealed class RateSource(HttpClient http) : IExternalSource<string, Rate?>`; the module's `AddDeedworkCore` finds it, and Program.cs registers it once with `builder.Services.AddDeedworkExternal(builder.Configuration)`, before or after the `AddDeedworkCore` calls
 (the order does not matter; the settings under `Deedwork:External:{Name}` override the attribute; the framework provides the `HttpClient` and its address). Details:
 [External data sources (Deedwork.External)](/external-sources). While an external source hangs,
@@ -471,8 +493,8 @@ the same rule applies: in a context whose model was built without `UseDeedworkMo
 Every record keyed by an id carries `public long Version { get; set; }`; `UseDeedworkModel` makes it the concurrency
 token, and the framework increases it on every change (the developer does not write `IsConcurrencyToken()`). Because the rule reads outside the transaction, the version condition on saving a changed record
 and, for what was only read, the guard protect it; in a record without a version, one of two changes made at the same time would be lost silently. Exempt:
-`[OutsideEvents]` tables and the exemptions of the id rule. The check is in two places: at build time DW053, at startup `UseDeedworkModel` (before this check,
-a record without a version opened, and on the first update it gave a raw EF error).
+`[OutsideEvents]` tables and the exemptions of the id rule. The check is in two places: at build time DW053, at startup `UseDeedworkModel` (without it,
+a record without a version would open and fail with a raw EF error on its first update).
 
 ### The id type in one line (short form)
 
@@ -486,7 +508,7 @@ At build time `Deedwork.Core.Analyzers` (a source generator; the build attaches 
 generator and parsing are built with it), `ToString()` → `Ids.Format<CourseId, Guid>(this)` (without boxing; it is the same text as the address, tag, JSON, and database, that is, with `Ids.Format(object)`; not the
 record's `CourseId { Value = … }`), and if the value can be ordered (`IComparable<TValue>`: `Guid`, `long`, `int`, `string`, `DateOnly` …)
 `IComparable<CourseId>`, `CompareTo`, and `<`, `>`, `<=`, `>=`. An id with a text value is ordered independently of culture (`string.CompareOrdinal`:
-`"B" < "a"`; a culture-aware comparison would change from machine to machine). The value type is free (`Guid`, `long`, `int`, `string` …; for an id that is not a Guid you must still write its generator, `IIdProvider<TId>`, or startup fails: section 4.3 of the screens standard page); a nested type is also allowed (the types it is
+`"B" < "a"`; a culture-aware comparison would change from machine to machine). The value type is free (`Guid`, `long`, `int`, `string` …; for an id that is not a Guid you must still write its generator, `IIdProvider<TId>`, or startup fails: [Screens standard, 4.3 Ids](/ui-standard#43-ids)); a nested type is also allowed (the types it is
 inside must be `partial`). No runtime cost: the generated code is the same as the hand-written one (for an unrelated edit the generator comes back from the cache).
 - **Writing a member yourself:** a member that is already in the type is not generated, member by member: your own `ToString()`, `From` (including an explicit interface implementation),
   `CompareTo`, or a single operator stays, and the rest is generated. If you write `IComparable<CourseId>` in the base list, the generator does not add it again.
@@ -554,7 +576,7 @@ form to choose is up to the developer**, and the framework gives the same behavi
   can be a class without value equality: `Remove` removes the very object the framework found. Examples: `KitLineRemoved` (test application) and the invoice's
   `InvoiceLineDropped` (in five mappings).
 - **A part without a key: Remove/Add.** A list part without a key (a JSON or complex list, without `[PartKey]`) cannot be an Apply parameter,
-  and is changed inside the owner's `Apply`. In a project where `DW008` is on (it is on in the samples), looking for a line (`Lines.Single(l => …)`, `RemoveAll`) counts as a call
+  and is changed inside the owner's `Apply`. In a project where `DW008` is on, looking for a line (`Lines.Single(l => …)`, `RemoveAll`) counts as a call
   and is reported: the line type is made value-equal (a record class), the event carries the line's values, removing is
   `Lines.Remove(new Line { … })`, and changing is `Remove` of the old one and `Add` of the new one. Example: the shipment's keyless label list (a complex list;
   `LabelReplaced`: replacing with Remove/Add). The field of a single part can also be assigned directly
@@ -577,11 +599,11 @@ The storage forms side by side (the cost is below the table).
 
 For the developer: the cost is determined first by the **number of lines**, and the difference the storage form makes is smaller (EF tracks every line and compares it on every change scan); a part with hundreds of lines that changes often is cheaper as a separate record with its own id (a modeling
 decision). In JSON, writing the whole of a large column means a large write (WAL on PostgreSQL). An SQLite application that wants to list the lines
-page by page in a JSON mapping loads the invoice and pages the lines in memory. The samples' rule "no values are produced in the database" is not
-forced on applications: a row key produced by EF also works; `StoreGenerated.In` does not count the hidden order number in JSON (EF supplies it in memory). Example: the
+page by page in a JSON mapping loads the invoice and pages the lines in memory. The framework does not forbid
+a database-produced row key: a row key produced by EF also works; `StoreGenerated.In` does not count the hidden order number in JSON (EF supplies it in memory). Example: the
 team-kit order of the test application (`KitOrder`): the address is a complex type (the order's columns), the lines are an owned
 separate table, the key is (order, line no); the lines are a list on the order's page (`KitOrderLines`), the actions are the order's (add a line, remove a line, change the
-quantity, change the address; a screen action per line is not in the first version). The event that changes the quantity takes the part as a parameter
+quantity, change the address; there is no screen action per line). The event that changes the quantity takes the part as a parameter
 (`KitLineQuantityChanged`, above), and so does the one that removes (`KitLineRemoved`, `order.Lines.Remove(line)`). A command with a part parameter (the quantity of a line, without hooks, a single-line order)
 makes the same database command and change-scan count as the one that adds a line (commands / scans: SQLite 8 / 3, PostgreSQL 4 / 4: in a single
 query with the order's lines, the line's `UPDATE` and the order's version; pinned by a test). The Remove/Add form of the same change writes two events, allocates more,
@@ -589,7 +611,7 @@ and on SQLite makes 10 commands against 8. Applying the event's effect (the orde
 (pinned exactly by a test): the difference is the second argument and the part's mapper; if the owner was loaded before the part as an `Apply` parameter, the part is found from its object (no second
 lookup), and the line loop does not allocate. An event without a part parameter does not
 enter this code. A command that changes a part allocates more than a single-event command on a record without parts: part of the difference is the owner's version `UPDATE` (the concurrency guarantee itself), and the rest is EF tracking and writing the line
-(the core's cost tests pin the budgets). An application that uses no parts pays nothing.
+(the core's cost tests pin the budgets). Without parts, none of this code runs.
 
 ### Writing through a navigation: with the record's id
 
@@ -608,12 +630,12 @@ You can write them through the change tracker without a scope (`Add`, `Update`, 
 ### Build-time checks (analyzer, `Deedwork.Core.Analyzers`)
 
 DW001-DW004, DW006, DW009-DW011, DW019-DW031, DW033-DW037, DW039, DW040, DW042-DW047, DW049, DW050, DW052-DW059, DW061, DW062, DW066, and DW068 are errors; DW005, DW012, DW032, DW038, DW041, DW048, DW051, DW064, DW065, and DW067 are warnings;
-DW007 and DW069 are information; DW008 and DW063 are warnings that are off by default (to turn them on, see below; they are on in the samples). The cache rules (DW013-DW018, DW060) are in the caching package's own analyzer (see the Caching page). The four generators that write the tables (command → event, query → records it reads, API endpoints, cache
+DW007 and DW069 are information; DW008 and DW063 are warnings that are off by default (to turn them on, see below). The cache rules (DW013-DW018, DW060) are in the caching package's own analyzer ([Caching: analyzer and startup check](/caching#analyzer-and-startup-check)). The four generators that write the tables (command → event, query → records it reads, API endpoints, cache
 dependencies) run only at build time, not while typing in the IDE: they depend on the whole build, and they would run from scratch on every edit (the cost grows
 with the number of features; a test checks that they do not run in the IDE). What they produce is read only at runtime; code does not refer to it.
 The text generator's table of application texts (attribute, rule, and rejection texts; multiple languages) is also written only at build time, for the same reason; the members of the text classes are also written in the IDE (code refers to them, and the input is only the text classes and the translation files). The analyzers that must show while typing are DW025, DW032, DW033 (a missing translation of an application text, at the place of the text), DW038, and DW039;
 DW007 (information), an orphan translation (DW035), and a placeholder mismatch in a translation file (DW034) show at build time (they stop the build, they do not slip through).
-Finding DW035 requires scanning all the texts of the project; moving it to the analyzer's end-of-build diagnostic was considered and not done: Rider and VS do not run such diagnostics while typing in the default setting, and where it is turned on, it would add the scan cost to every analysis. DW001-DW004 are the early form of the startup check; records are found from the `DbSet<T>` properties of `VersionedDbContext`
+DW035 shows only at build time, not while you type. DW001-DW004 are the early form of the startup check; records are found from the `DbSet<T>` properties of `VersionedDbContext`
 contexts, the `Apply` parameters of events, and the `Create()` returns, and the key is found by `[Key]` or EF
 naming (`Id`, `{Type}Id`); if the key cannot be found statically, the analyzer stays silent and the startup check catches it.
 
@@ -636,9 +658,9 @@ naming (`Id`, `{Type}Id`); if the key cannot be found statically, the analyzer s
 | `DW021` | A static check definition is wrong: an attribute does not fit the field's type (`[Min]` on text), `[Pattern]` is outside the subset that works the same in JavaScript and .NET (the JavaScript translator and the core share the same source), two patterns on the same field, `[Min]` > `[Max]`, `[MinLength]` > `[MaxLength]`, a `[Check]` expression cannot be parsed or the types do not fit, the request type has no property for a constructor parameter. Before, in an application without screens, it showed only at the command's first request (with the error thrown again on every request). |
 | `DW022` | A context derived from `VersionedDbContext` overrides `OnConfiguring` but does not call `base.OnConfiguring` (the outside-event write check is not attached). |
 | `DW023` | The type of the `OrderBy`/`ThenBy` sort key of `Listing.Of(…)` is not supported (`string`, `int`, `long`, `DateTime`, or an id with comparison operators). |
-| `DW024` | A stored type name exceeds the column it is stored in: a follow-up work name longer than 200, a batch item name longer than 200, or a wait condition's full name longer than 300 characters (if there is a persistent name, its length). If the class is to be renamed, `[StoredName("…")]` keeps the persistent name and so the waiting rows (the Messaging page). |
+| `DW024` | A stored type name exceeds the column it is stored in: a follow-up work name longer than 200, a batch item name longer than 200, or a wait condition's full name longer than 300 characters (if there is a persistent name, its length). If the class is to be renamed, `[StoredName("…")]` keeps the persistent name and so the waiting rows ([Messaging: retry when an event arrives](/messaging#retry-when-an-event-arrives)). |
 | `DW025` | Two named rules that a command can reject carry the same code (the same field name in two classes, or a hand-given `Code:`); the screen, the API, and telemetry tell a rejection apart by its code. The code of a rule defined in another assembly cannot be read at build time: startup catches that clash. |
-| `DW026` | A screen attribute is wrong: `[SystemOnly]`/`[Hidden]` on a command with `[Action]`, `[Creates]`, `[Task]`; on `[Page]`: a wrong id parameter, an id type not named `<Entity>Id`, a key with anything other than lowercase English letters or equal to a reserved address, `List` is not a list or its row has no id, the `RefreshWhile` condition cannot be parsed against the query's result; `[Action(On)]`: the command has no such id; `[Creates]`: the command takes the new record's id from the user; `[Pick]` is not a list, or its row has no id or title; `[SearchFirst]` on a list without `Search`; `[Secret]` on a non-text field. Those that depend on another assembly are checked at startup ([Screens generated from commands and queries: the standard](/ui-standard), section 8). |
+| `DW026` | A screen attribute is wrong: `[SystemOnly]`/`[Hidden]` on a command with `[Action]`, `[Creates]`, `[Task]`; on `[Page]`: a wrong id parameter, an id type not named `<Entity>Id`, a key with anything other than lowercase English letters or equal to a reserved address, `List` is not a list or its row has no id, the `RefreshWhile` condition cannot be parsed against the query's result; `[Action(On)]`: the command has no such id; `[Creates]`: the command takes the new record's id from the user; `[Pick]` is not a list, or its row has no id or title; `[SearchFirst]` on a list without `Search`; `[Secret]` on a non-text field. Those that depend on another assembly are checked at startup ([Screens standard, 8. Definition checks](/ui-standard#8-definition-checks-at-build-time-the-rest-at-startup)). |
 | `DW027` | A messaging attribute is wrong: `[Published]` on a non-event, with an invalid name or version, or a subject that is not a readable property of the event; `[Subscriber]` on an abstract class, without `IReceive<T>`, with a message without `[MessageType]`, with an invalid name, or with the `deedwork.` prefix; `[MessageType]` empty or longer than 200 characters; `[RespondsTo]`/`[Follows]` refer to an event that is not a publication. The registration check covers those tied to the module. |
 | `DW028` | An event or marker is wrong: more than one `Apply`/`Create`, a `Create` with parameters or not returning an object, `Apply`/`Create` touching an `[OutsideEvents]` table; `[EventName]` empty or its version less than 1; `[SystemOnly]` on a non-command; `[OutsideEvents]` without a justification. |
 | `DW029` | The cases of DW026 that look at all of the build's `[Page]`s: the same entity key in the build, a `When` condition (if the detail is in this build), the id returned by a create command. A separate code: a diagnostic reported at the end of the build is not shown by the editor while typing; those that look at a single type (DW026) show immediately. |
@@ -653,9 +675,9 @@ naming (`Id`, `{Type}Id`); if the key cannot be found statically, the analyzer s
 | `DW038` | Warning. In a project that declares a language, a non-constant text (interpolated or a variable) in `Decision.Reject` or in the justification of a subscriber's `Reaction.Skip`/`Reaction.Defer`: it cannot be translated. Remedy: a template and values (`new Rule("… {name} …")` + `Decision.Reject(rule, ("name", value))`; `new Reaction.Skip("… {name} …", ("name", value))`). |
 | `DW039` | The names of the template's placeholders and of the given values are not the same, or a templated text is given without values (the user would see `{name}` raw): in the rejection of a named rule and in a subscriber's justification. |
 | `DW040` | The same persistent name (`[StoredName]`) on more than one class: a row in the inbox or in a batch cannot know which one to be read as. |
-| `DW041` | Warning. The host subscribes to Deedwork telemetry by name: `AddMeter` / `AddSource` with a constant text that starts with "Deedwork." (written out, `const`, `"Deedwork.*"`). Remedy: `tracing.AddDeedwork()` / `metrics.AddDeedwork(o => o.Off(…))` of `Deedwork.OpenTelemetry` (all registered Deedwork packages, typed switch-off; the Telemetry page). |
+| `DW041` | Warning. The host subscribes to Deedwork telemetry by name: `AddMeter` / `AddSource` with a constant text that starts with "Deedwork." (written out, `const`, `"Deedwork.*"`). Remedy: `tracing.AddDeedwork()` / `metrics.AddDeedwork(o => o.Off(…))` of `Deedwork.OpenTelemetry` (all registered Deedwork packages, typed switch-off; [Telemetry: do not subscribe by name](/telemetry#do-not-subscribe-by-name-dw041-warning)). |
 | `DW042` | A type in the messaging registration that is not a publication or notice: a `typeof` in the `[PublishedTypes]` list (`AddDeedworkRemoteRecipient`) that is not `[Published]`, the source of a mapping (`RemoteRoutes.Map`) is not a publication or its target does not carry `[MessageType]`, the notice of a webhook mapping (`MapDeedworkWebhook`: `Notice<T>`) does not carry `[MessageType]`. A list passed as an array variable is not seen (at startup it is checked against the module's publications). |
-| `DW043` | The shape of a user flow: `Define` is outside the accepted form (a loop, a condition, another call), no `[UserFlow]`, the screen name does not follow the rule or is used twice, the same edge twice, no `Start` or two, two flows with the same name (the screen standard page, section 6.1). |
+| `DW043` | The shape of a user flow: `Define` is outside the accepted form (a loop, a condition, another call), no `[UserFlow]`, the screen name does not follow the rule or is used twice, the same edge twice, no `Start` or two, two flows with the same name ([Screens standard, 6.1 User flows](/ui-standard#61-user-flows-experimental)). |
 | `DW044` | The types and edges of a user flow: the screen's query or command is of the wrong type, the edge does not exist on that screen, a form field is not in the command or appears twice, the `When` condition cannot be parsed against the row, `Rejected(rule)` is not among the command's rules, the page or title of the id that the confirmation shows is missing. |
 | `DW045` | The graph and values of a user flow: a screen that cannot be reached or that leads nowhere, a required input is not provided by every path that arrives there, a key has a different meaning on two screens, the reserved `run` key is provided. |
 | `DW046` | A secret field (`[Secret]`) in a user flow is needed on another screen: a secret value is not carried in a flow. |
@@ -669,17 +691,17 @@ naming (`Id`, `{Type}Id`); if the key cannot be found statically, the analyzer s
 | `DW054` | Only in the framework's projects (except test helpers): a public registration/mapping method does not start with `AddDeedwork`/`MapDeedwork`, or a public options type (not a screen component) does not start with `Deedwork` (the framework's naming rule; below in "Running a command"). |
 | `DW055` | Filling an edit form (`[Prefill]`) is wrong: the source is not `IQuery<T?>` with a single id parameter; the command has no single id field of that type; the result does not carry exactly `long Version` (the version the user saw); the X of `[Prefill(nameof(X))]` is not in the result or is `[DisplayOnly]`; the matching field has a different type (no conversion except `T?` ↔ `T`); `[Prefill]` on a secret field, a `[Hidden]` field, or a list field; no field matches; a `[Prefill(nameof)]` on a field without `[Prefill(typeof)]` on the command; the entity of `[Action(On = …)]` differs from the source's id (the version would be bound to another record); on a user flow's form screen, the source's id is not definitely filled. |
 | `DW056` | `[Audited]` (read trail, `Deedwork.Audit`) on a type that is not a query: the trail is written only on a query (`IQuery<T>`, `IListQuery<T>`) (the Read trail page) |
-| `DW057` | A view (`[View]`) or a separate list (`[MenuList]`) is wrong: in a view, a wrong filter name or value, a bool filter that is not `true`, two views with the same name; in a separate list, a required or id-typed parameter, the row has no record id or title column, `[Hidden]`; the main list cannot be a separate list; `For` is not a command or is `[Hidden]` / `[SystemOnly]` (the screen standard page, 4.4) |
+| `DW057` | A view (`[View]`) or a separate list (`[MenuList]`) is wrong: in a view, a wrong filter name or value, a bool filter that is not `true`, two views with the same name; in a separate list, a required or id-typed parameter, the row has no record id or title column, `[Hidden]`; the main list cannot be a separate list; `For` is not a command or is `[Hidden]` / `[SystemOnly]` ([Screens standard, 4.4 Views](/ui-standard#44-views-several-lists-of-the-same-record-in-the-menu)) |
 | `DW058` | The list that carries `[View]` is not the list of a `[Page(List = …)]` in the build; the record of the `[MenuList]` row has no `[Page]` in this build (at the end of the build) |
 | `DW059` | A batch job's item is wrong (`Decision.Batch`, "Batch jobs"): the static element type of the items is not a concrete class (an interface, an abstract type, a `record struct`, a collection expression of mixed types or an empty one; a collection expression whose elements are of the same type, `[new X(…), ..xList]`, is of type X), the item is `[SystemOnly]`, the item's handler in this build is in a module other than the one of the starting command |
 | `DW061` | A handler or `CommandPipeline<>` is used from outside the gate (`IApp`): a constructor parameter, an `[Inject]` property (`@inject`), a request from the service provider, a `Handle` or `Execute` call or method group; authorization, static checks, and the cache would be bypassed. Run the request with `IApp`. Free: a wrapper that wraps the same request (it implements all handler interfaces of the requested type), the own pipeline of a command or notice handler (including its nested types and lambdas). The framework and test projects are exempt; for any other case, a justified `#pragma warning disable DW061` |
 | `DW062` | A book chapter is malformed: no `[Chapter("…")]` or the class does not derive from `Chapter`; `Define` outside the accepted shape (only `c.Record<…>()`, `c.Step<…>()`, `c.Flow<…>()` statements, with a block body); a step that is not a request (a notice) or appears twice; `After` that is not a chapter, is the chapter itself or loops; `Record<T>`'s `T` is not a record or has no process readable from code (an event assigning its status field a constant, an action's `When` using it); a `Step<X>` already covered by the chapter's `Record<>` ([the application's book](/book)). |
-| `DW063` | Warning, **off by default**. A command or query the assembly handles is in none of its chapters (`Step<…>`, or covered by a `Record<…>`; follow-up work and a batch's item count as covered when the command that asks for them is in a chapter). To turn it on: `dotnet_diagnostic.DW063.severity = warning` in `.editorconfig` (on in the samples). While it is off the compiler does not run the analyzer at all. |
+| `DW063` | Warning, **off by default**. A command or query the assembly handles is in none of its chapters (`Step<…>`, or covered by a `Record<…>`; follow-up work and a batch's item count as covered when the command that asks for them is in a chapter). To turn it on: `dotnet_diagnostic.DW063.severity = warning` in `.editorconfig`. While it is off the compiler does not run the analyzer at all. |
 | `DW064` | Warning. A test project that sets up a test application (`TestApp<TDb>.Start`) and references an assembly with named rules has no scenarios. Fix: write the module's scenarios (`Scenarios`); a project-level waiver (`[assembly: NoScenarioCoverage("reason")]`) is only for a framework's own test projects. |
 | `DW065` | Warning. A (command, named rule) pair of an application the test project covers (a scenario runs one of its commands or receives one of its subscribers' notices) has neither a scenario rejected with that rule nor a waiver (`ScenarioWaiver`, the example is on another command); or a subscriber branch (run, skip, defer) has no subscriber scenario (`ReceiveScenarios`) that shows it. Only in a command-line build (the IDE's project reference carries no attributes). Fix: write the scenario; do not suppress it. |
 | `DW066` | A scenario declaration is inconsistent: the rejecting rule is not the command's; a waiver's pair or its `exampleOn` command's rejected scenario does not exist; `NoScenarioCoverage` without a reason or with scenarios beside it; a second runner or a scenario without a runner in the assembly; `Forbidden()` with an `Unchecked` runner; an unreadable shape (a concretely typed request and notice, an outcome directly after `When`, a constant reason template); a subscriber scenario's outcome is not one of the notice's branches. When the generator could not follow a subscriber's reaction (the branch list may be incomplete), the last finding is reported as a warning. |
 | `DW067` | Warning. In an assembly with chapters, a request without a display name (`[Page]`, `[Label]`, `[Task]` or a single `[Action]`) or an event without `[Label]`: the book would tell it by its code name. An assembly without chapters is not looked at. |
-| `DW068` | The record's title (`[Title]`) is in the wrong place: more than one `[Title]` in a record (a detail result or a list row); `[Title]` on an id, `[Hidden]`, `[Secret]` or list field. Not repeated at startup: if silenced, the model takes the first `[Title]` (only a display defect) ([Screens generated from commands and queries: the standard](/ui-standard), section 8). |
+| `DW068` | The record's title (`[Title]`) is in the wrong place: more than one `[Title]` in a record (a detail result or a list row); `[Title]` on an id, `[Hidden]`, `[Secret]` or list field. Not repeated at startup: if silenced, the model takes the first `[Title]` (only a display defect) ([Screens standard, 8. Definition checks](/ui-standard#8-definition-checks-at-build-time-the-rest-at-startup)). |
 | `DW069` | Information. A detail result of a query with `[Page]`, or a list row carrying an id field, has no `[Title]`, its first readable field's name ends in `Number`, `No`, `Code` or `Kod`, and the record has another readable text field: the page heading is probably a code. Fix: put `[Title]` on the readable field that names the record (for example `[Title] string FullName`); when the code is the record's name (for example an order's number), `[Title]` goes on that field. |
 | `DWS001` | Suppressor (not a warning): the "unused parameter" (IDE0060) for the event's `Apply`/`Create` parameter is removed: the framework uses the parameter (it loads from the id in the event, protects the record's version; `order` in `Apply(KitOrder order, KitLine line)`). Only on the explicit `Apply`/`Create` of `IEvent` types; everywhere else the rule works |
 
@@ -692,15 +714,16 @@ module (for example, one that keeps authorizations in the database) decides at r
 the web application and the process that sets up the batch package (the items run on behalf of a person) are not started with this default outside development (for a deliberately public process:
 `Deedwork:AllowAnonymousEverything=true` in the settings); a process that sets up neither (for example, one that only handles messages with the system identity) starts with `AllowAll`.
 Requesting or running a handler or `CommandPipeline<>` from outside the gate is a build error (DW061): requests run with `IApp`.
-The sample application has an example of such a module: local password, JWT (in an HttpOnly cookie on the screen, in a header in the API; no session at the back end),
-organization, membership, role; which commands a role opens, which records an organization opens. Enrolment does not know Auth: both bind to a neutral contract, the host combines them.
+Such a module can keep, for example, a local password, a JWT (in an HttpOnly cookie on the screen, in a header in the API; no session at the back end),
+organizations, memberships and roles: which commands a role opens, which records an organization opens. The feature modules do not need to know it: both bind to a neutral contract, and the host combines them
+([the sample application's book](/sample-book/en/) shows who can do each operation).
 
 #### Request names are text; startup catches a typo
 
 The policy keeps permissions by request name (`nameof(ArchiveCourse)`; the type's short name).
 Declare the names that the policy mentions with `IAccessPolicyNames` (`services.AddSingleton<IAccessPolicyNames, …>()`, there can be more than one: lists written in code,
 seed roles): at startup every name must be a registered request, otherwise the application stops with the name. Check a name that comes from data (for example, a "grant permission to a role"
-command) with the framework's `IRequestNames` (`names.Contains(name)`): in the sample, `GrantRequest` rejects an unknown name.
+command) with the framework's `IRequestNames` (`names.Contains(name)`) and reject an unknown name with a named rule.
 The framework asks the policy in four places (`AccessContext.Stage`): at the single gate before records are loaded (`Request`: "can this person run `ArchiveCourse`?"),
 in the pipeline with the records the command touched (`Records`: "can this person archive this course?"; the records come with their states and their values before the change,
 including newly created ones, after the effects are applied and before saving), on the screen when showing an action in a row or in a detail
@@ -729,7 +752,7 @@ The request that the single gate is running at that moment is `ICurrentRequest` 
 It is scoped: when the single gate opens each call's DI scope, it writes the name before the handler;
 however and whenever it is taken inside the call (constructor, `GetService` after an await, `Lazy`, a factory, a scoped service built later), the name is correct. A request run from inside sees its own name in its own scope and does not change the outer one. `Name` is null only outside the single gate
 (an HTTP request's scope, the root provider or a singleton service, the background): the filter should count this as "request unknown" and give the narrowest
-result (Auth's organization filter: no organization). Cost: one small object per single-gate call (per scope, for unconditional correctness; included in the single gate's allocation budget).
+result (for an organization filter: no organization). Cost: one small object per single-gate call (per scope, for unconditional correctness; included in the single gate's allocation budget).
 
 ### Writing only from events
 
@@ -767,8 +790,8 @@ A command that produces something inside the system is an `ICommand<T>` and retu
 
 Primary keys are strongly typed (`CourseId`, `StudentId`: `IId<TSelf, Guid>`) and are always generated by the system; commands do not
 take an id, and creation commands return the new one (`DefineCourse : ICommand<CourseId>`). The default generator is Guid7; if a feature
-writes an `IIdProvider<TId>` for its own id type, `AddDeedworkCore` uses it (details: section 4.3 of the page on screens generated from commands and queries).
-Human-readable values are separate business fields (in the sample, the course code is `Course.Code` and the student number is `Student.Number`).
+writes an `IIdProvider<TId>` for its own id type, `AddDeedworkCore` uses it (details: [Screens standard, 4.3 Ids](/ui-standard#43-ids)).
+Human-readable values are separate business fields (for example, a course's code `Course.Code` and a student's number `Student.Number`).
 
 You write static checks (those that can be done with the data alone) on the command parameters as attributes; they run at the single gate,
 before the handler. If they fail, the handler is never called and the result is `Outcome.Invalid(field → messages)`. `Invalid` has two views,
@@ -815,7 +838,7 @@ Listing.Of(db.Courses.AsNoTracking().Where(…))
 ```
 
 Rules: the ordering keys must be unique together (let the last key be the id) and must not be null;
-the supported types are string, int, long, DateTime and ids that have comparison operators (`EventLogId`). The page size is 1–100 (default 20). The cursor is opaque;
+the supported types are string, int, long, DateTime and ids that have comparison operators (`EventLogId`). The page size is 1-100 (default 20). The cursor is opaque;
 a cursor from another list, or a corrupted one, throws `ArgumentException`. Comparison and ordering are done in SQL, in the same query: the order of text
 keys is the database's collation (binary in SQLite; in PostgreSQL the database's locale, e.g. `en_US`; not byte order).
 The cursor is consistent within itself (the filter and the ordering use the same collation); if byte order is needed, create the PostgreSQL database with the `C` locale.
@@ -832,7 +855,7 @@ The **result** of a query that is read often and changes rarely can be kept in t
 (before or after the `AddDeedworkCore` calls; the order does not matter):
 
 ```csharp
-builder.Services.AddEnrolment(…).AddDeedworkCaching();   // single replica: the process's memory; an application that does not turn it on pays nothing
+builder.Services.AddEnrolment(…).AddDeedworkCaching();   // single replica: the process's memory; without it there is no cache work
 builder.Services.AddEnrolment(…).AddDeedworkCaching(o => o.UseRedis(connection, "shop"));   // several replicas: shared store (Deedwork.Caching.Redis)
 
 [Cached(VaryBy = typeof(VisibleOrganizationsScope))]   // if it varies by person: the key is the person's set of organizations (a typed value)
@@ -881,7 +904,7 @@ app.MapDeedworkApi();                                          // returns the gr
 | Definition | `GET /api/{Name}/definition` | fields (type, required or not, limits and their messages, enum values), multi-field checks, the command's rule codes | |
 
 - **The same on every interface:** the API runs the command and the query through the same single gate (`IApp`) the screen uses: authorization (`IAccessPolicy`, by request name), static
-  checks, rules, cache and every add-on from now on are the same on both interfaces (the cache entry is shared too: what the API reads, the screen sees
+  checks, rules, cache and every add-on are the same on both interfaces (the cache entry is shared too: what the API reads, the screen sees
   from the cache). Authorization is asked only in the core, at the single gate (before the static checks, the rule and the cache); neither the screen nor the API asks
   by itself: behind the gate it is not known which interface the transaction came from. Before the gate, the interface only reads the input; unreadable input
   (a format error) is a 400 on both interfaces. The request's user and authorization session come from a shared registration (`Deedwork.Core.Http`): a host without a screen that only
@@ -896,7 +919,7 @@ app.MapDeedworkApi();                                          // returns the gr
 - **Which requests:** the commands and queries registered in the application (those that have a handler). A `[SystemOnly]` command (only the system runs it), a `[Hidden]` command
   (it has its own endpoint, e.g. login) and notices are never opened. If a request in the host's own source cannot be put on the API (it cannot be written by name,
   a query parameter cannot be read from the address, a list parameter carries the name `page`/`size`/`after`), there is a build warning (DW032).
-- **Cost:** the build-time generator writes the endpoints into the host build (a build that references `Deedwork.Api`; anything that does not reference it pays nothing):
+- **Cost:** the build-time generator writes the endpoints into the host build (a build that references `Deedwork.Api`; a build without it gets no endpoints):
   no reflection at request time, only registration at startup. The API's own share per command (Release, excluding the HTTP server): at most 344 bytes, 400 bytes for a command that
   returns a value (pinned by a test).
 - **The body is read strictly:** like the screen's form, every field once and by its name (first letter lowercase): a duplicate field, a name that differs by letter case and a number
@@ -948,7 +971,7 @@ The text written in code is the default language (Turkish); other languages come
 - **Write a text with two meanings as two separate source texts.** The application's texts (`[Label]`, `[Page]`, a rule's message …) have no context, and the tables of all
   modules are merged into one dictionary (for the same text the first assembly wins): the same text is translated the same everywhere. If "Ad" is a person's, a role's or an
   organization's name ("Name") in one place and the given name next to "Soyad" ("Given name") in another, write the second as a separate text: `[Label("İlk ad")]`
-  (example: Auth and Enrolment). The translated texts are: screen and check attributes (`[Label]`, `[Page]`, `[Action]`, `[Task]`, check messages …), the message and name of a named
+  (this example is in Turkish on purpose: Turkish is the default language of the code here, and the ambiguity exists only in the source language). The translated texts are: screen and check attributes (`[Label]`, `[Page]`, `[Action]`, `[Task]`, check messages …), the message and name of a named
   rule, the fixed message of `Decision.Reject`, the reason of a subscriber's `Reaction.Skip/Defer`, the members of text classes.
 - **A missing translation is a build error** (DW033). Declare a language you translate gradually as partial: `<DeedworkPartialLanguages>de</DeedworkPartialLanguages>`; the missing ones
   appear in the default language. The host translates a language that the framework or a module does not translate in its own file and declares it with `TextLanguages { Host = typeof(Program).Assembly }`
@@ -968,7 +991,7 @@ The text written in code is the default language (Turkish); other languages come
   an application that sets up its own selector says `SelectFromRequest = false`, and the framework only reads the result.
 - **Outcomes and stored texts:** `Outcome.Rejected.Message` stays in the default language, with the code, template and values next to it; the screen and the API build it in the request's
   language (`values` in the API's 422 body). The reasons written to messaging rows are stored as template + values too (`StoredReason`);
-  the transaction chain shows them in the request's language, and the other side's text is separate and raw ([Messaging between modules (Deedwork.Messaging)](/messaging) "Stored reasons").
+  the transaction chain shows them in the request's language, and the other side's text is separate and raw ([Messaging: stored reasons](/messaging#stored-reasons-multiple-languages)).
 - **Developer texts do not follow the request's language:** build diagnostics follow the compiler's language; startup errors and exception messages are in English unless the
   Deedwork:MessageLanguage setting selects Turkish (one language per process); logs are not translated. The texts shared by the analyzer and the startup check are kept in one
   place per package (`DevTexts`, `MessagingShared`, `CachingShared`).
@@ -988,8 +1011,7 @@ the pipeline does not write commands either):
   and the same error at runtime. The protection works with the tag of this id: a command that changes the record locks the tag exclusively, and a command that only reads the record
   holds the same tag shared. Without this, a record whose id is not in the event could be changed without a tag as "the only record the handler loaded",
   and two such commands could change what the other read and both be committed (covered by a PostgreSQL test).
-  A single-row counter is also keyed by id; the cost is one more tag per command that advances it (in the sample, defining a course takes 13 database commands
-  on SQLite).
+  A single-row counter is also keyed by id; the cost is one more tag per command that advances it.
 - **A rule that counts without loading records declares it:** a rule that counts in the event log ("at most 30 students in a course") or relies on the absence of something
   states the tag it relies on before reading: `await db.DependsOn(courseId, ct)`. The framework takes the tag's position at that moment; if an event with that tag
   comes in between, the command is not written. A count that is not declared is not protected (build warning `DW005`). For a record that is looked up with `FindAsync` in a command's rule and not found,
@@ -1009,30 +1031,30 @@ the pipeline does not write commands either):
   In PostgreSQL a newly arriving shared row lock gets ahead of a waiting exclusive lock: when many commands read a record everyone relies on (e.g. "system settings")
   at the same time, the command that changes it starves (it waits for seconds; under continuous reading
   until the timeout). The advisory lock's queue is fair: new readers queue behind the waiting writer, and the writer waits only for the current readers.
-  Also, reading no longer writes to the row (no MultiXact and no WAL record that the shared row lock produced on every reader). The protection is the same: a reader
+  Reading also does not write to the row (no MultiXact and no WAL record, which a shared row lock produces on every reader). The protection is the same: a reader
   still sees an intervening write as `409`. The lock key is two integers: the framework's fixed class number (`PostgreSqlAppendConditions.AdvisoryClass`)
   and a 32-bit digest of the tag text (`AdvisoryKey`, the same in every process and on every machine). If two tags' digests collide, the only result is an unnecessary wait;
   no conflict slips through and no deadlock occurs (key order). **Threshold:** if the tags a command only reads exceed 32 (`AdvisoryReadLimit`), that command's
-  read tags are held with row locks as before (so that the lock table does not fill up; "Operations" below). Since the writer takes both locks in every case, it
-  conflicts with both read forms. The only visible difference: for a tag read with the advisory lock that has no event yet, the position row is no longer opened
+  read tags are held with row locks (so that the lock table does not fill up; "Operations" below). Since the writer takes both locks in every case, it
+  conflicts with both read forms. The only visible difference: for a tag read with the advisory lock that has no event yet, the position row is not opened
   (there is no row to lock; the absence of the row is the same as an empty position). Tests cover these cases: the reader waits for the writer and gets `409`,
   both sides of the threshold and which path runs in `pg_locks`, no deadlock, digest collision, no lock left after commit / conflict / rollback,
   the ban on session-level locks, the writer does not starve.
 - **Hot tag (PostgreSQL; many concurrent commands rely on the same tag and change their own record, and the writer writes to that tag often):**
-  with the row lock the writer missed most of its targets and waited for seconds; with the advisory lock it made all of them in milliseconds, and the readers'
-  commands per second went up too. The round trips per command did not change
-  (tested); one advisory lock query was added in the same batch per written tag, and the row query was dropped only for the tag of a record that is only read.
-- **Round trips (PostgreSQL; excluding COMMIT, including the command's own loads):** the guard's queries go in a single batch, which also shortened the time the lock
-  is held and the allocation per command. The pipeline (and the publication sequencer) turns off EF's automatic savepoint
+  with the advisory lock the writer meets all of its targets in milliseconds, and the readers' commands per second rise as well (with a shared row lock it
+  would miss most of them and wait for seconds). The round trips per command are the same as with a row lock
+  (tested): the batch has one advisory lock query per written tag, and no row query for the tag of a record that is only read.
+- **Round trips (PostgreSQL; excluding COMMIT, including the command's own loads):** the guard's queries go in a single batch, which also keeps the time the lock
+  is held and the allocation per command short. The pipeline (and the publication sequencer) turns off EF's automatic savepoint
   (`SAVEPOINT`/`RELEASE`) in the transaction it opens itself: after a failed save, work does not continue in the same transaction; 2 fewer round trips on every command,
   and in SQLite no temporary file for the savepoint. Result: a command that writes to a single existing tag 5 round trips, new tag 4, reading 2 records and
   writing 7, reading 20 records and writing 6; fixed by a test. A transaction
   the application opened itself is not touched (tested).
 - **The cost per command is fixed by tests (Debug):** the number of EF commands and full change scans (SQLite: a single event on an existing record 7 commands, defining a course 13; scans 3 on every command in SQLite, 4 in PostgreSQL),
   the single gate's allocation (default policy, a handler that does no work: 1272 bytes Debug / 752 Release)
-  and the pipeline's framework share (SQLite, without hooks; measured as the difference from a comparison command, because an absolute limit could not detect a small increase; the budget is now 8672 Debug / 5792 Release) and
+  and the pipeline's framework share (SQLite, without hooks; measured as the difference from a comparison command, because an absolute limit could not detect a small increase) and
   "an application without hooks pays less than one with hooks". An increase fails the test.
-  Empty hooks now do no work at all; no separate full change scan is done to see whether the command woke a watched tag, or for the guard; with the default policy, the authorization session and
+  Empty hooks do no work at all; no separate full change scan is done to see whether the command woke a watched tag, or for the guard; with the default policy, the authorization session and
   question are not set up.
 - **Cost (PostgreSQL, concurrent workers):** no difference on independent records; for commands that read a shared record, the application's CPU use
   goes up; when all of them change the same record, the commands wait in order on that record's tag, so the number of commands that get through drops sharply.
@@ -1060,8 +1082,8 @@ the pipeline does not write commands either):
     - **At build time (`DW012`):** events that come from input (those derived from a command parameter and its members; more events than ten written explicitly, a loop or `Select` over the command's
       input) give a warning. Its threshold is 10 and it is **independent** of the runtime setting; only the MSBuild property `<DeedworkAnalyzerMaxEvents>` in the project changes it.
     - Work that **comes from data** (its size depends on the loaded data) is not done in a single command: the event is recorded first, and the work is done by follow-up work (`Decision.FollowUp`)
-      piece by piece, each step within the limit ([Common mistakes and good practices](/best-practices); in the sample, archiving a course and deactivating a person). Multi-item work that comes from input (importing a list: each item an independent command) is done as a
-      batch ("Batch jobs" below; `Decision.Batch`).
+      piece by piece, each step within the limit ([Common mistakes and good practices](/best-practices); for example, archiving a course and unsubscribing its students). Multi-item work that comes from input (importing a list: each item an independent command) is done as a
+      batch ([Batch jobs](#batch-jobs-optional-deedworkbatch) below; `Decision.Batch`).
   - Recommended server settings: `idle_in_transaction_session_timeout` (e.g. `60s`; larger than the longest command's time inside the transaction: the pipeline keeps the transaction
     open for the duration of the command) and `tcp_keepalives_idle` / `tcp_keepalives_interval` / `tcp_keepalives_count` (e.g. `30` / `10` / `3`). This way the transaction of a crashed or
     network-disconnected client and the locks it holds (advisory or row) are released in a short time; otherwise the server notices the disconnection after the operating
@@ -1156,12 +1178,12 @@ public static Decision Decide(ImportStudents cmd, Organization? org, BatchId new
 | `RetentionEvery`, `RetentionBatch`, `RetentionBatchesPerRun` | 1 h, 1,000, 100 | The interval of the retention turn, the items deleted in one chunk, the batches deleted in one turn |
 | `RunInBackground` | on | If off, there is no background loop; the application calls the runner itself (`IBatchStore.RunDue`, outside a request) |
 
-### What you need to know
+### Rules and limits
 
 - **Security: items run with the starter's authorization as it was at the start, until the batch ends.** When the batch starts, the person's claims
   (ids, roles, memberships) are stored in the batch row. Each item runs at the single gate on behalf of that person, with authorization asked of that person ("who
   caused it" is that person). The stored claims do not change during the batch: the batch of a person who is removed from the organization or whose account is closed during the batch continues.
-  The information the authorization policy reads from outside the claims (in the sample, the role definitions, from the database) is refreshed every turn: a permission taken back from a role
+  The information the authorization policy reads from outside the claims (for example, role definitions read from the database) is refreshed every turn: a permission taken back from a role
   takes effect at the next turn at the latest, and items that require that permission become "forbidden". To stop a batch, use "Cancel". The person's authorization information stays in the database until the batch
   ends (completed or cancelled) and is then deleted; an item's data (the command's JSON) is deleted when the item reaches a final result.
   Write the claim types that must not be stored into `ExcludeClaims`.
@@ -1178,10 +1200,10 @@ public static Decision Decide(ImportStudents cmd, Organization? org, BatchId new
 - **An external side effect can happen twice:** if the lease of a server that froze (for example a long garbage collection, or sleep) expires, the item may run on another server too.
   It is written to the database once (the second one's commit fails at the version check), but a call to an external service (email, payment, image processing) can
   go out twice. Send `BatchItemContext.IdempotencyKey` to the external service as the duplicate key (`{batch id}:{number}`, where the number counts from 0, while the "Number" column on the screen counts from 1; the same on a retry and on a change of
-  owner, null outside an item): the service recognizes the second call. Messaging works the same way: the message id is the duplicate key the other side uses (see the Messaging page).
+  owner, null outside an item): the service recognizes the second call. Messaging works the same way: the message id is the duplicate key the other side uses ([Messaging: the inbox period is the duplicate protection period](/messaging#the-inbox-period-is-the-duplicate-protection-period)).
 - **SQLite:** the start writes all items in a single transaction; during this time the database's single write lock is held (with 10,000 items other writing commands
   wait for it). On PostgreSQL the item rows do not enter the lock table (they are not events); each item is inside the event limit in its own transaction.
-- **Cost:** an application that does not set up the package pays nothing; a command that does not use batches, even in an application that sets it up, pays nothing either (allocation difference 0, pinned by a test). There are
+- **Cost:** an application that does not set up the package pays nothing; a command that does not use batches, even in an application that sets it up, costs the same as without the package (allocation difference 0, pinned by a test). There are
   two database commits per item (taking it and the command) and one per batch (completed); running an item in a batch takes less than twice as long as running the same command directly
   (a measurement test checks this limit when it is turned on).
 - **If the same import is submitted twice** there are two separate batches: the item's rule (for example "This student number is in use") prevents repetition of the content,
@@ -1197,8 +1219,8 @@ single-payment guarantee when the process crashes are included. Setup and use: [
 ### Version upgrade
 
 The recipient set comes from the records of the replica (running copy of the application) that sequences the publication (gives it its place in the order). While a version that adds a recipient runs alongside old replicas, publications sequenced by the old
-replicas do not go to the new recipient. In such a version the sequencers must run on a single version at the same time (see the Messaging page,
-"Version upgrade: adding a recipient"; log 7105 at startup).
+replicas do not go to the new recipient. In such a version the sequencers must run on a single version at the same time ([Messaging: version upgrade, adding a recipient](/messaging#version-upgrade-adding-a-recipient);
+log 7105 at startup).
 
 ## Packages
 
@@ -1262,7 +1284,7 @@ get the newest copy by hand with `claude plugin marketplace update deedwork` and
 one framework release, pin the marketplace to that release's tag: `claude plugin marketplace add deedwork/deedwork.github.io#v0.99.0`, or `"ref": "v0.99.0"`
 next to `"repo"` in the JSON above. To move a pinned project to a newer release, remove the marketplace (`claude plugin marketplace remove deedwork`;
 this also uninstalls the plugin) and add it again with the new tag, then install the plugin again. The commands are described in Claude Code's
-documentation: <https://code.claude.com/docs/en/discover-plugins>.
+documentation: [Install and manage plugins](https://code.claude.com/docs/en/plugins/install).
 
 ### Other tools
 

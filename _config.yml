@@ -1,4 +1,7 @@
 title: Deedwork
+permalink: /:path/:basename
+plugins:
+  - jekyll-seo-tag
 exclude:
   - ai
   - README.md

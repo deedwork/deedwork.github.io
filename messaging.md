@@ -37,7 +37,7 @@ protected override void OnModelCreating(ModelBuilder modelBuilder)
 Tables: the publication record, the inbox, the delivery record, the sequence counter, the processed-sequence marker (an unused table kept to avoid a migration), the basis of a rejected incoming message
 (`DeedworkInboxBasis`; "Stuck work") and its wait (`DeedworkInboxWait`; "Retry when an event arrives"), and the last saved recipient set
 (`DeedworkRecipientSet`; "Version upgrade"). Because the tables are in the module's
-model, they enter the application's EF Core migrations automatically (Reference, "Schema migrations"); if the package's schema changes in a version, the release
+model, they enter the application's EF Core migrations automatically ([Reference: schema migrations](/reference#schema-migrations)); if the package's schema changes in a version, the release
 note tells you to add a new migration, and the startup error says which command to run in which migration project. In a module that runs without migrations (only with `EnsureCreated`),
 a schema change means recreating the database yourself: the framework does not update an existing database. In the model of a module that does not call `UseDeedworkMessaging`, none of these tables exist.
 
@@ -80,9 +80,8 @@ services
         …);
 ```
 
-The mapping only translates the shape; the business decision (for example, "is this role a student?") is in the target module's reaction. In the sample, a guard test measures this
-(the sample's module boundary test): Enrolment is set up and runs without any part of Auth, every message
-type starts with `enrolment.`, and the two modules do not reference each other or the host.
+The mapping only translates the shape; the business decision (for example, "is this role a student?") is in the target module's reaction. A module boundary that holds can be tested: the module is set up and runs without any part of the
+other module, every message type starts with the module's prefix (`enrolment.`), and the two modules do not reference each other or the host.
 
 The build checks the attributes' own rules (DW027: on a `[Published]` event, its name, version and subject; the same name and version in one assembly, DW030;
 `[Subscriber]` on a concrete class, with `IReceive<T>`, its message with `[MessageType]`, its name valid and without the `deedwork.` prefix; `[MessageType]` is not empty and does not exceed 200
@@ -343,7 +342,7 @@ page's flow view the "what first, what next" information (the code does not know
   app.UseForwardedHeaders();   // first: before HSTS, routing and the endpoint
   ```
 
-  The sample application turns on HSTS in production and limits the allowed hosts in `appsettings.Production.json` (`AllowedHosts`).
+  In production, also turn on HSTS and limit the allowed hosts (`AllowedHosts`).
 - **Over RabbitMQ (`Deedwork.Messaging.RabbitMq`, experimental; RabbitMQ 4.3+):** on both sides `services.AddDeedworkRabbitMq(configuration)` (`Deedwork:RabbitMq`:
   `Uri` `amqps://user:password@host/vhost`, `amqp` for a local address in development; `ClientName`, `RetryBase` 1 s, `RetryMax` 1 min (shorter than the broker's
   `consumer_timeout`), `RunInBackground`). At the sender `services.AddDeedworkRabbitMqRecipient<SourceDb>(recipient, configuration.GetSection("Deedwork:Remote:recipient"), target, typeof(Publication)…)` (`Timeout` 30 s: publish and confirm,
@@ -530,7 +529,7 @@ when the page opens or is refreshed it reads the persistent tables (no push from
 - **Customization:** a component named `AppStuckWork` in the application's custom screen assembly replaces the page (parameters: `Ctx`,
   `Screen` = `StuckWorkScreen`).
 - **"Run now" is not in production:** the loops run by themselves in production; with many replicas a manual round brings races and load. In development the developer tools' catalog page has,
-  per module, "Run a round now" (Reference, "Developer tools and the catalog").
+  per module, "Run a round now" ([Reference: developer tools and the catalog](/reference#developer-tools-and-the-catalog)).
 - **CSS:** add the screens' class list to the application's Tailwind entry: `@source "../obj/deedwork/styles/deedwork-messaging-classes.txt";` (the package's build step
   copies the list into the project's `obj/deedwork/styles/` folder before the build; [Getting started](/getting-started)).
 
@@ -565,12 +564,10 @@ starts with "follow-up chain broken: …" (a rejected timed one is closed as ski
   page (`/_deedwork/chain`) also shows it in the incoming message step with the "Waiting for" field (a conditional wait is marked "(conditional)"), and on a reopened message with the "Reopened"
   (how many times) and "Reopen reason" fields.
 - **`unmarked` ("processed not written"):** the command returned successfully but "processed" was not written to the row (the participant did not run: a setup error). The command
-  has written; running it again applies it twice. So it is not reopened, only abandoned (before, it was `failed` and the operator could reopen it: a double-apply hole, now closed).
+  has written; running it again applies it twice. So it is not reopened, only abandoned: reopening would apply the command twice.
 - **Reopening:** a rejected message can also be reopened. Not a copy, the same row: it is processed as if it had just arrived
   (attempts zero), the first arrival time is kept; `Reopened` shows how many times it was reopened, `ReopenReason` why it was reopened; who opened it is in the audit
-  event. It is safe, because "processed" is written in the same transaction as the command: the command of an unprocessed row has written nothing.
-- **The move to `unmarked`:** before this version, "processed not written" was written as `failed`. An application that uses migrations adds this conversion to its migration (the table name is
-  `MessagingTables.Inbox`, by default `DeedworkInbox`): `UPDATE "DeedworkInbox" SET "Status" = 'unmarked' WHERE "Status" = 'failed' AND "Reason" = 'komut başarılı ama ''işlendi'' yazılmadı (katılımcı kayıtlı değil mi?)'` (`InboxStatus.UnmarkedReason`). The operator and the wait also do not reopen a row that was not converted (it is recognized from its reason).
+  event. Reopening cannot apply a command twice: "processed" is written in the same transaction as the command, so the command of an unprocessed row has written nothing.
 - **Extension:** another package adds its own stuck work with `IStuckWorkSource` (one per module + kind, a scoped registration).
   Messaging registers its own two sources with `AddDeedworkInbox` and `AddDeedworkDelivery`.
 
@@ -849,7 +846,7 @@ commands per round, the allocation difference is within measurement noise). This
 - It is written in every deployment that changes the recipient set (in Recreate too); it cannot see whether the old replicas are still running.
 - It cannot know which set is the new one: an old replica restarting in the middle of the upgrade saves its own set again and writes what it lacks;
   the next new replica writes the difference again.
-- It is silent in the first deployment of the version that introduced this record (the previous version had not saved one).
+- It is silent on the first deployment, when no recipient set has been saved yet.
 - If the comparison hits a persistent database error (for example the `DeedworkRecipientSet` table is missing, or the application account has no permission: if you grant permissions
   table by table, grant the new table too), sequencing does not stop: the sequencer writes log 7106 once, and it is not retried in that process. On a transient error
   (the connection dropped) the round fails and the next round tries again.
@@ -896,12 +893,12 @@ side can resend. The period is measured from closing: a message that was stuck f
 The sending side: if the receiving module is in the same application, the sender knows this period automatically; if it is a separate application, you enter it in the sender's settings
 (below, "How long the other side remembers a message").
 
-What you need to know:
+Limits of the retention period:
 
 - The period is at least 1 day (anything shorter is a configuration error): so that a period written in the wrong unit does not delete the duplicate protection.
 - An abandoned (`abandoned`) record whose period has expired can no longer be reopened by the operator.
 - In the transaction chain (developer tools), the steps of deleted messages become invisible.
-- The inbox key is not in time order; the cleanup walks the table in key order, in pieces (no index was added: it would add a write to the closing of every
+- The inbox key is not in time order; the cleanup walks the table in key order, in pieces (there is no time index: it would add a write to the closing of every
   message). A row whose period has expired is deleted after one pass at the latest. With the default settings a round looks at
   no more than 10 000 rows per minute: walking a table of 1 million rows takes about 100 minutes (computed from the settings). In delivery and outbox the key
   is in time order: "older than the period" is a key range, and the whole table is not walked.

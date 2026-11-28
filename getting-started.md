@@ -168,7 +168,7 @@ Things to watch for:
 - A record is written only from an event: a new record from the event's `Create()`, a change from `Apply`. The rule itself does not add or change anything; if it does, the command fails when it runs, and the error text says what to do.
 - A rule only reads and decides; it runs outside the transaction. If a record it read was changed by another command in the meantime, the command is not written, and the result is a conflict.
 - Reject with a named rule (`Decision.Reject(BookRules.Available)`): the screen, the API, and the catalog (the application's description of its commands, queries, and events, shown in the developer tools) then know the rejection code (`Available`). A rejection without a named rule (`Decision.Reject("…")`) has no code, so the book and the scenario coverage check cannot see it; it is a build error by default (DW019).
-- A chapter (`[Chapter]`) puts the requests in story order in the application's book; it does nothing at run time. If a request is in no chapter, the build warns (DW063; on in the sample, an application turns it on in `.editorconfig`).
+- A chapter (`[Chapter]`) puts the requests in story order in the application's book; it does nothing at run time. If a request is in no chapter, the build can warn (DW063, off by default; an application turns it on in `.editorconfig`).
 - A display name (`[Label]`): the book tells requests and events by this name. In an assembly with chapters a request or event without a name makes the build warn (DW067); a request with a button on a screen takes its name from the button and needs no `[Label]`.
 
 ## 3. Running it
@@ -220,7 +220,7 @@ Rejected: Book is already on loan (Available)
 |---|---|
 | All parts of a slice (rule, static check, list query, the parts of a record) | Reference: [Anatomy of a slice](/reference#anatomy-of-a-slice), [Running a command](/reference#running-a-command), [Running a query](/reference#running-a-query) |
 | Screens (server-side, htmx) | [Screens](/ui-standard) (the screen standard). Styles: [Styles for screens](#styles-for-screens) above (Tailwind + Basecoat; if the style file is missing, warning 1006 at startup in development) |
-| The edit form opens with the record's current values (`[Prefill]`; action form, task, flow) | [Screens](/ui-standard), section 5, "The edit form opens with current values" |
+| The edit form opens with the record's current values (`[Prefill]`; action form, task, flow) | [Screens, section 5](/ui-standard#5-how-results-appear-on-screen) ("The edit form opens with current values") |
 | Run a task at a later time ("mark as unanswered if still waiting after 10 minutes", a missed appointment): `Decision.Emit(…).FollowUp(work, at: time)` | [Messaging: follow-up work](/messaging#follow-up-work) (timed follow-up work) |
 | Talk to an external system (HL7, SOAP, a provider's webhook): incoming `IExternalInbox` / `MapDeedworkWebhook`, outgoing `IExternalTransport` / `AddDeedworkWebhookRecipient`; a screen that waits for the answer `[Page(RefreshWhile = …)]` | Messaging: [Receiving notices](/messaging#receiving-notices-announce), [Sending: recipients and transport](/messaging#sending-recipients-and-transport), [External operations that need an immediate answer](/messaging#external-operations-that-need-an-immediate-answer-the-screen-waits) |
 | API | [Reference: API](/reference#api-optional-deedworkapi) |

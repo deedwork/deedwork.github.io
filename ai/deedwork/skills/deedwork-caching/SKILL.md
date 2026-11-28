@@ -72,4 +72,4 @@ change clears it. Anything else is type-level (any change of the read types).
 - [When to use it and when not](https://deedwork.github.io/caching#when-to-use-it-and-when-not), [Marking a query: `[Cached]`](https://deedwork.github.io/caching#marking-a-query-cached)
 - [Path 1: the query says what it varies by (`VaryBy`)](https://deedwork.github.io/caching#path-1-the-query-says-what-it-varies-by-varyby), [Path 2: shared result + per-person value (personalizer)](https://deedwork.github.io/caching#path-2-shared-result--per-person-value-personalizer)
 - [Analyzer and startup check](https://deedwork.github.io/caching#analyzer-and-startup-check), [Multiple replicas: the shared store (Redis)](https://deedwork.github.io/caching#multiple-replicas-the-shared-store-redis)
-- [2. Caching: cache the result, never the rule](https://deedwork.github.io/best-practices#2-caching-cache-the-result-never-the-rule)
+- [2. Caching query results](https://deedwork.github.io/best-practices#2-caching-query-results)

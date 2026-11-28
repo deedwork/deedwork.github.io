@@ -191,9 +191,9 @@ carries the time it was set up for and the rule compares it with the current rec
 
 - Work whose count comes from the **command's input** and is small ("enroll these 3 students in the course"): a single command is enough. The build-time check
   (DW012) warns about more than 10 events that come from the input.
-- If there is no work: write "completed" in the same command, as in the sample, and do not request follow-up work.
+- If there is no work: write "completed" in the same command (an archive with no students is completed at once), and do not request follow-up work.
 
-## 2. Caching: cache the result, never the rule
+## 2. Caching query results
 
 **In short:** The result of a query that is read a lot and changes rarely can be cached with `[Cached]` (the `Deedwork.Caching` add-on, details in
 [Caching (Deedwork.Caching)](/caching)). A rule's input never comes from the cache; a result that varies by person says so in the key with a typed value.
@@ -220,7 +220,7 @@ carries the time it was set up for and the rule compares it with the current rec
 contract is tested with "query → command → query: is it fresh"; trips to the database are counted from `TestApp.Sql`. With the shared store: two service providers connect to the same
 database and the same store (in the test, for example Garnet inside the process), "write on A → read on B: is it fresh".
 
-## 3. Authorization: in the core, at the single gate; never in the presentation layer
+## 3. Authorization at the single gate
 
 **In short:** Only the core makes the authorization decision: the single gate (`IApp`) asks `IAccessPolicy` by request name for every command and query,
 before the handler, the static checks, the rule and the cache. The screen, the API and every interface that comes later (gRPC, GraphQL, MCP)

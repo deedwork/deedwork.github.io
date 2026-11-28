@@ -74,4 +74,4 @@ boundary: any assembly with an allowed name can call them, and they can change b
 - [Getting started](/getting-started), [Database providers](/providers), [Common mistakes and good practices](/best-practices)
 - [Screens](/ui-standard), [Messaging](/messaging), [Caching](/caching), [Read trail](/read-trail),
   [External data sources](/external-sources), [Telemetry](/telemetry)
-- [Changelog](/changelog), [Security](/SECURITY), [License](/LICENSE)
+- [Changelog](/changelog), [Security](/SECURITY), [License](/license)

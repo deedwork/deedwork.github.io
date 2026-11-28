@@ -178,5 +178,5 @@ name, `Conflict`, `Forbidden`); `ICommand<T>` returns `Outcome<T>.Ok` with `Valu
 - [Concurrency](https://deedwork.github.io/reference#concurrency) (what is guarded, `DependsOn`, event limit)
 - [Getting started](https://deedwork.github.io/getting-started) (smallest working app)
 - [The application's book](https://deedwork.github.io/book) (chapters, scenarios, what the build checks: DW062-DW067)
-- [3. Authorization: in the core, at the single gate; never in the presentation layer](https://deedwork.github.io/best-practices#3-authorization-in-the-core-at-the-single-gate-never-in-the-presentation-layer) (authorization in the gate, never in a surface)
+- [3. Authorization at the single gate](https://deedwork.github.io/best-practices#3-authorization-at-the-single-gate) (authorization in the gate, never in a surface)
 - Ids, entities, context, migrations: skill `deedwork-data`. Screens: `deedwork-screens`. Tests: `deedwork-testing`. A DW diagnostic: `deedwork-diagnostics`.

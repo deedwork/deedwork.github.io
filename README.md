@@ -15,7 +15,7 @@ claude plugin install deedwork@deedwork --scope project
 
 To stay on the skills of one framework release, pin the marketplace to its tag, for example
 `claude plugin marketplace add deedwork/deedwork.github.io#v0.99.0`. Updates are not automatic for this marketplace unless you turn auto-update on
-in `/plugin`; get a newer copy with `claude plugin update deedwork@deedwork`. Setup for a team, versions and other AI tools:
+in `/plugin`; get a newer copy with `claude plugin marketplace update deedwork` and then `claude plugin update deedwork@deedwork`. Setup for a team, versions and other AI tools:
 https://deedwork.github.io/reference#ai-tools
 
 | Skill | When |

@@ -45,13 +45,13 @@ all three equal the single gate's constant (Release 752, Debug 1272); the on cas
 In host code, an `AddMeter` / `AddSource` with a literal text starting with "Deedwork." (written out, `const`,
 `"Deedwork.*"`) gives an analyzer warning and suggests `AddDeedwork()`: a subscription by name misses a package's new meter, and turning off would also have to be written by name.
 
-In the sample application, the host connects traces, metrics and logs this way, adds ASP.NET Core's and the runtime's own instrumentation, and names the service `host-web`.
+A typical host connects traces, metrics and logs this way, adds ASP.NET Core's and the runtime's own instrumentation, and gives the service a name.
 
 ## If there is no exporter, do not set up the provider
 
 An installed trace provider listens to the source even if it has nowhere to send: every command builds a full trace record
-(display name, tags) and throws it away, and the framework's "no listener, no work" path does not run (tried, OpenTelemetry 1.20). The sample sets up the whole `AddOpenTelemetry()`
-block (including the log provider) only when an endpoint (`OTEL_EXPORTER_OTLP_ENDPOINT`) is given or the Telemetry:Enabled setting is on (for example, a test that adds its own exporter).
+(display name, tags) and throws it away, and the framework's "no listener, no work" path does not run (OpenTelemetry 1.20). Set up the whole `AddOpenTelemetry()`
+block (including the log provider) only when an endpoint (`OTEL_EXPORTER_OTLP_ENDPOINT`) is given or a setting such as Telemetry:Enabled is on (for example, a test that adds its own exporter).
 
 ## Names are an external API
 
@@ -61,7 +61,7 @@ classes (caching: `DeedworkCachingTelemetry`); the 7xxx numbers of messaging are
 
 ## Traces
 
-Source: `Deedwork.Core` (version: `DeedworkTelemetry.Version`, separate from the package version; it increases when a name or tag changes, currently 3.0.0: the `prepare` stage was removed; in 2.1.0 `unavailable` was added to the stage). The core's records are of kind `Internal`, messaging's processing record is of kind `Consumer`. The operation name
+Source: `Deedwork.Core` (version: `DeedworkTelemetry.Version`, separate from the package version; it increases when a name or tag changes, currently 3.0.0). The core's records are of kind `Internal`, messaging's processing record is of kind `Consumer`. The operation name
 is fixed; the display name also carries the type (`deedwork.command DefineCourse`), so it reads well on the dashboard while the number of distinct values stays bounded by the code.
 
 | Trace record | When | Tags | Error marker |
@@ -339,13 +339,11 @@ names the stuck module: `the batch loop has not run a round for 21 s (module: Ro
   it opens nothing new to a person who already has access to the application's database.
 - **The application's responsibility:** the ASP.NET instrumentation package writes the query part of the address (`url.query`), and in Aspire development it turns off this
   package's own redaction (`OTEL_DOTNET_EXPERIMENTAL_ASPNETCORE_DISABLE_URL_QUERY_REDACTION`). Because screens put the search text in the
-  query, the application must redact the values; in the sample it is `Telemetry.RedactQuery` (`?search=Redacted`), covered
-  by a test.
+  query, the application must redact the values, for example with an enrichment step that replaces each value (`?search=Redacted`).
 - **The exception message, also in ASP.NET's own error log:** ASP.NET writes an unhandled exception to the log with the object itself (message and stack trace);
-  the OpenTelemetry log export carries it out. In the sample a log processor is added to the log pipeline before the exporter:
+  the OpenTelemetry log export carries it out. Add a log processor to the log pipeline before the exporter:
   the exception is removed from the record, only its type stays in the `exception.type` field;
-  if the message has entered the body, the formatted message or a field, `Redacted` is written there. If the order changes, the message leaks (a test
-  covers this). Known cost: a very short message is also replaced where the same characters occur in unrelated text in that record.
-- **Service name:** in the sample it is in code (`host-web`, the same as the resource name in the AppHost); the `OTEL_SERVICE_NAME` and
+  if the message has entered the body, the formatted message or a field, `Redacted` is written there. If the processor comes after the exporter, the message leaks. Known cost: a very short message is also replaced where the same characters occur in unrelated text in that record.
+- **Service name:** set it in code (for example the same as the resource name in an Aspire AppHost); the `OTEL_SERVICE_NAME` and
   `OTEL_RESOURCE_ATTRIBUTES` that Aspire provides are read later and win, the instance id (`service.instance.id`) is not generated in code.
-- **Database calls** do not appear as separate traces: the EF Core instrumentation package is currently only in a beta release, it was not adopted.
+- **Database calls** do not appear as separate traces: the EF Core instrumentation package is only in a beta release, so the framework does not use it.
