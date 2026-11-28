@@ -62,6 +62,12 @@ Release notes for the framework, newest first. Each release has: **Changed** (vi
   - **New (site navigation):** every page of the site (not the home page) has the same menu: Overview, Getting started, Reference, Book,
     Rules, AI agents, with the current page marked. The rule index says that the compiler's help link opens these pages and that the
     `deedwork-diagnostics` skill carries the same table for agents; the overview links the rules and the sample's book.
+  - **Changed (site look):** every documentation page has the home page's look: the same dark header bar (on a phone the six links wrap
+    to two lines under it) and footer, the home page's fonts, light pages with black text and underlined links (dark when the system asks
+    for dark), and the home page's sober code colours; text, links and code meet the 4.5:1 contrast of WCAG AA in both. A page with four
+    or more main headings has its contents: a column on the right on a wide screen, a closed "On this page" list under the title on a
+    narrower one; a rule page has a link back to the rules instead. Heading links (#) and the contents are written when the site is built:
+    the pages load no script and no stylesheet from another site. The sample's book is unchanged.
 
 - **v0.99 — the framework is named Deedwork (released):**
   - **Changed (screen behaviour):** `[Action(Confirm = "…")]` and the forms' `Confirm` parameter (`AppForm`, `CommandForm`,

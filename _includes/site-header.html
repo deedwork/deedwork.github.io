@@ -1,0 +1,14 @@
+    <header class="nav nav--docs">
+      <div class="wrap nav__bar">
+        <a class="skip-link" href="#content">Skip to content</a>
+        <a class="nav__logo" href="/"><span class="mark mark--initial" aria-hidden="true">D</span>Deedwork</a>
+        <nav class="nav__links" aria-label="Documentation">
+{%- for link in links -%}{%- assign l = link | split: "|" -%}
+          <div class="nav__item"><a class="nav__link" href="{{ l[0] }}"{% if here == l[0] or section == l[0] %} aria-current="page"{% endif %}>{{ l[1] }}</a></div>
+{%- endfor %}
+        </nav>
+        <div class="nav__actions">
+          <a class="btn btn--primary" href="/getting-started">Get started</a>
+        </div>
+      </div>
+    </header>

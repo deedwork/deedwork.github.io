@@ -1,0 +1,194 @@
+/* Deedwork documentation pages: the style of every Markdown page (the home page and the sample book have their own). Loaded after
+   assets/system.css (the home page's kit, MIT, assets/LICENSE-taste-skill.md, used unchanged), which gives the header bar, the buttons,
+   the brand mark, the grid and the footer; this file gives the fonts, the palette and the reading styles (prose, code, tables, contents).
+   Light pages (white, soot ink, olive link underline, the pale lime only as a fill under soot ink); dark, as on the home page, when the
+   system asks for dark. No script: heading links and the page contents are written by the layout when the site is built. */
+
+@font-face { font-family: "Gabarito"; font-style: normal; font-weight: 400 700; font-display: swap; src: url("/assets/fonts/gabarito-latin-wght-normal.woff2") format("woff2"); }
+@font-face { font-family: "Figtree"; font-style: normal; font-weight: 300 900; font-display: swap; src: url("/assets/fonts/figtree-latin-wght-normal.woff2") format("woff2"); }
+@font-face { font-family: "DM Mono"; font-style: normal; font-weight: 400; font-display: swap; src: url("/assets/fonts/dm-mono-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "DM Mono"; font-style: normal; font-weight: 500; font-display: swap; src: url("/assets/fonts/dm-mono-latin-500-normal.woff2") format("woff2"); }
+
+/* ------------------------------------------------------------ fonts and palette */
+:root {
+  --font-display: "Gabarito", system-ui, sans-serif;
+  --font-text: "Figtree", system-ui, sans-serif;
+  --font-mono: "DM Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --display-weight: 400; --display-tracking: -0.03em;
+  /* the header bar is the home page's, dark on light pages too */
+  --hd-bg: #0f0f0f; --hd-ink: #ffffff; --hd-accent: #dafa9c; --hd-accent-ink: #0f0f0f;
+}
+/* light: the home page's inverse palette (white, pale grey, soot ink); the lime stays a fill under soot ink, never text */
+:root {
+  --p-bg: #ffffff; --p-surface: #f4f4f3; --p-ink: #0f0f0f; --p-muted: #5f5f5f;
+  --p-accent: #dafa9c; --p-accent-ink: #0f0f0f; --p-action: #0f0f0f; --p-action-ink: #ffffff;
+  --d-text: #1d1d1d; --d-link: #0f0f0f; --d-link-line: #7a9a2c;
+  --d-code-bg: #f4f4f3; --d-code-ink: #262626; --d-inline-bg: #efefed; --d-inline-ink: #1d1d1d;
+  --d-mark: #dafa9c; --d-quote-bar: #b9d77a;
+  --t-kw: #0f0f0f; --t-str: #3d5c00; --t-com: #5f5f5f; --t-attr: #2f5a80; --t-num: #3d5c00; --t-fn: #0f0f0f; --t-err: #a1260d;
+  color-scheme: light;
+}
+/* dark when the system asks for it: the home page's own palette (soot, pale lime) */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --p-bg: #0f0f0f; --p-surface: #1a1a1a; --p-ink: #ffffff; --p-muted: #8f8f8f;
+    --p-accent: #dafa9c; --p-accent-ink: #0f0f0f; --p-action: #dafa9c; --p-action-ink: #0f0f0f;
+    --d-text: #dedede; --d-link: #dafa9c; --d-link-line: color-mix(in oklab, #dafa9c 45%, transparent);
+    --d-code-bg: #1a1a1a; --d-code-ink: #d4d4d4; --d-inline-bg: #1f1f1f; --d-inline-ink: #ededed;
+    --d-mark: #dafa9c; --d-quote-bar: #dafa9c;
+    /* code tokens: the home page's own code colours (keyword white, string lime, comment grey), plus the lit ground's sky for attributes */
+    --t-kw: #ffffff; --t-str: #dafa9c; --t-com: #9a9a9a; --t-attr: #c6d3df; --t-num: #dafa9c; --t-fn: #f2f2f2; --t-err: #ffb4a8;
+    color-scheme: dark;
+  }
+}
+
+/* ------------------------------------------------------------ header: the home page's bar, sticky instead of fixed */
+html { scroll-padding-top: calc(var(--nav) + var(--s-5)); }
+.nav--docs {
+  position: sticky; top: 0;
+  --bg: var(--hd-bg); --ink: var(--hd-ink); --accent: var(--hd-accent); --accent-ink: var(--hd-accent-ink);
+  --action: var(--hd-accent); --action-ink: var(--hd-accent-ink);
+  --line: color-mix(in oklab, #ffffff 11%, transparent); --line-strong: color-mix(in oklab, #ffffff 20%, transparent);
+}
+.nav--docs .nav__bar { gap: var(--s-8); }
+.nav--docs .nav__links { gap: 0; }
+/* under 1024 the kit hides the words until its script opens a sheet; here they stay under the bar and wrap (the current page is never scrolled out of sight) */
+@media (max-width: 1023px) {
+  html { scroll-padding-top: var(--s-5); }
+  .nav--docs { position: static; height: auto; }
+  .nav--docs .nav__bar { flex-wrap: wrap; height: auto; min-height: var(--nav); row-gap: 0; padding-top: 8px; }
+  .nav--docs .nav__actions { display: flex; margin-left: auto; }
+  .nav--docs .nav__links {
+    display: flex; flex-wrap: wrap; order: 3; flex: 1 0 100%; height: auto; align-self: auto; padding-block: 2px;
+    margin-inline: calc(-1 * var(--s-3)); border-top: 1px solid var(--line);
+  }
+  .nav--docs .nav__item { height: auto; }
+  .nav--docs .nav__link { height: 44px; font-size: var(--t-small); }
+}
+
+/* ------------------------------------------------------------ page: the reading column and its contents */
+.doc-shell { padding-block: var(--s-8) var(--s-9); }
+.doc { min-width: 0; max-width: 800px; overflow-wrap: break-word; color: var(--d-text); font-size: 17px; line-height: 1.65; }
+/* prose keeps ~75 characters a line (54ch of Figtree: 76 characters measured); code, tables and the loop take the column's 800 */
+.doc > :is(p, ul, ol:not(.loop), blockquote, dl, h1, h2, h3, h4, h5, h6, .doc__crumb, details) { max-width: 54ch; }
+@media (min-width: 1200px) {
+  .doc-shell.has-toc { display: grid; grid-template-columns: minmax(0, 800px) 220px; justify-content: start; column-gap: 96px; }
+}
+
+/* flow: the kit zeroes every margin; the page sets one rhythm */
+.doc > * + * { margin-top: 20px; }
+.doc :is(h1, h2, h3, h4, h5, h6) { color: var(--p-ink); hyphens: manual; -webkit-hyphens: manual; overflow-wrap: anywhere; position: relative; scroll-margin-top: var(--s-2); }
+.doc h1 { font: var(--display-weight) clamp(34px, 1.33vw + 28.8px, 48px)/1.08 var(--font-display); letter-spacing: var(--display-tracking); margin-bottom: var(--s-6); }
+.doc h2 { font: var(--display-weight) clamp(26px, .57vw + 23.8px, 32px)/1.18 var(--font-display); letter-spacing: -0.02em;
+          margin-top: var(--s-7); padding-top: var(--s-5); border-top: 1px solid var(--line); }
+.doc h3 { font: 500 clamp(20px, .19vw + 19.3px, 22px)/1.3 var(--font-display); letter-spacing: -0.01em; margin-top: var(--s-7); }
+.doc h4 { font: 600 17px/1.4 var(--font-text); letter-spacing: 0; margin-top: var(--s-6); }
+.doc :is(h2, h3, h4) + * { margin-top: var(--s-3); }
+.doc h1 + * { margin-top: 0; }
+.doc > :first-child, .doc__crumb + h1 { margin-top: 0; }
+
+/* heading links: the "#" shows on hover and focus; the heading text stays plain */
+.h-anchor { display: inline-block; margin-left: .35em; color: var(--p-muted); opacity: 0; text-decoration: none; font-weight: 400; }
+.h-anchor::before { content: "#"; }
+:is(h1, h2, h3, h4):hover > .h-anchor, .h-anchor:focus-visible { opacity: 1; }
+@media (hover: none) { .h-anchor { display: none; } }
+
+.doc__crumb { font-size: var(--t-small); margin-bottom: var(--s-3); }
+.doc__crumb a::before { content: "\2190\00a0"; }
+
+/* links: soot with an olive underline and a pale lime fill on hover; lime on soot when dark */
+.doc a:not(.h-anchor) { color: var(--d-link); text-decoration: underline; text-decoration-color: var(--d-link-line); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.doc a:not(.h-anchor):hover { text-decoration-color: currentColor; text-decoration-thickness: 2px; }
+.doc a:not(.h-anchor):hover { background: color-mix(in oklab, var(--d-mark) 55%, transparent); }
+@media (prefers-color-scheme: dark) { .doc a:not(.h-anchor):hover { background: none; } }
+.doc strong { color: var(--p-ink); font-weight: 600; }
+
+/* lists (the kit sets list-style none) */
+.doc :is(ul, ol):not(.loop) { padding-left: 1.4em; }
+.doc ul:not(.loop) { list-style: disc; }
+.doc ol:not(.loop) { list-style: decimal; }
+.doc li + li, .doc li > :is(ul, ol) { margin-top: 6px; }
+.doc li::marker { color: var(--p-muted); }
+.doc li > p + p { margin-top: 10px; }
+
+.doc blockquote { padding: 2px 0 2px var(--s-5); border-left: 3px solid var(--d-quote-bar); color: var(--d-text); }
+.doc blockquote > * + * { margin-top: 10px; }
+.doc hr { border: 0; border-top: 1px solid var(--line); margin-block: var(--s-7); }
+
+/* inline code */
+.doc :not(pre) > code { font: 500 .86em/1 var(--font-mono); -webkit-box-decoration-break: clone; box-decoration-break: clone; padding: .18em .38em; border-radius: var(--r-sm);
+  background: var(--d-inline-bg); color: var(--d-inline-ink); box-shadow: inset 0 0 0 1px var(--line); overflow-wrap: anywhere; }
+.doc a > code { color: inherit; }
+
+/* code blocks (kramdown + rouge: div.highlighter-rouge > div.highlight > pre.highlight > code): scroll inside */
+.doc div.highlighter-rouge, .doc > pre { overflow: hidden; border-radius: var(--r-md); background: var(--d-code-bg); box-shadow: inset 0 0 0 1px var(--line); }
+.doc .highlight, .doc > pre { margin: 0; }
+.doc pre { margin: 0; padding: var(--s-4) var(--s-5); overflow-x: auto; font: 400 14px/1.6 var(--font-mono); color: var(--d-code-ink); tab-size: 4; }
+.doc pre code { font: inherit; background: none; padding: 0; box-shadow: none; color: inherit; }
+@media (max-width: 639px) { .doc pre { font-size: 13px; padding: var(--s-3) var(--s-4); } .doc div.highlighter-rouge { margin-inline: calc(-1 * var(--s-2)); } }
+
+/* rouge tokens */
+.highlight :is(.k, .kd, .kn, .kp, .kr, .kt, .kc, .nt, .ow) { color: var(--t-kw); font-weight: 500; }
+.highlight :is(.s, .s1, .s2, .sb, .sc, .sd, .se, .sh, .si, .sx, .sr, .ss, .dl) { color: var(--t-str); }
+.highlight :is(.m, .mi, .mf, .mh, .mo, .il) { color: var(--t-num); }
+.highlight :is(.c, .c1, .cm, .cs, .cp, .cpf, .ch, .gu) { color: var(--t-com); font-style: italic; }
+.highlight :is(.na, .nb, .nd, .ni, .gh) { color: var(--t-attr); }
+.highlight :is(.nc, .nf, .fm, .nn, .ne) { color: var(--t-fn); }
+.highlight :is(.err, .gd) { color: var(--t-err); }
+.highlight .gi { color: var(--t-str); }
+
+/* tables: scroll inside the column, never the page */
+.doc table { display: block; max-width: 100%; width: max-content; overflow-x: auto; border-collapse: collapse; font-size: 15px; line-height: 1.5; }
+.doc :is(th, td) { padding: 10px 16px 10px 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+.doc :is(th, td) + :is(th, td) { padding-left: 16px; }
+.doc th { font-weight: 600; color: var(--p-ink); border-bottom-color: var(--line-strong); white-space: nowrap; }
+.doc td { min-width: 8ch; }
+.doc td code { white-space: nowrap; overflow-wrap: normal; }
+.doc tbody tr:last-child td { border-bottom: 0; }
+/* a table or code block wider than the column shows a soft shadow on the side that scrolls (CSS only: the covers scroll with the content) */
+.doc table, .doc pre {
+  --sc-bg: var(--p-bg);
+  background: linear-gradient(to right, var(--sc-bg) 40%, transparent) left / 32px 100% no-repeat local,
+              linear-gradient(to left, var(--sc-bg) 40%, transparent) right / 32px 100% no-repeat local,
+              radial-gradient(farthest-side at 0 50%, var(--line-strong), transparent) left / 10px 100% no-repeat scroll,
+              radial-gradient(farthest-side at 100% 50%, var(--line-strong), transparent) right / 10px 100% no-repeat scroll;
+}
+.doc pre { --sc-bg: var(--d-code-bg); background-color: var(--d-code-bg); }
+
+/* contents: the side column on a desktop, a closed list under the title below 1200 */
+.toc ol { list-style: none; padding: 0; margin: 0; display: grid; gap: 2px; }
+.toc a { display: block; padding: 5px 0 5px 12px; border-left: 1px solid var(--line); color: var(--p-muted); font-size: var(--t-small); line-height: 1.4; text-decoration: none; }
+.toc a:hover { color: var(--p-ink); border-left-color: var(--d-mark); }
+.toc--side { display: none; }
+@media (min-width: 1200px) {
+  .toc--side { display: block; position: sticky; top: calc(var(--nav) + var(--s-6)); align-self: start;
+               max-height: calc(100vh - var(--nav) - var(--s-8)); overflow-y: auto; padding-top: 6px; }
+  .toc--side > .t-label { color: var(--p-ink); margin-bottom: var(--s-3); }
+  .toc--inline { display: none; }
+}
+.doc .toc--inline { margin-block: 0 var(--s-6); border: 1px solid var(--line); border-radius: var(--r-md); background: var(--p-surface); }
+.toc--inline > summary { cursor: pointer; padding: 10px 16px; min-height: 44px; display: flex; align-items: center; font-weight: 500; color: var(--p-ink); font-size: var(--t-small); }
+.toc--inline > ol { padding: 0 16px 12px; }
+.toc--inline a { min-height: 36px; display: flex; align-items: center; }
+
+/* the /ai correctness loop: seven steps, four to a row (one column on a phone), an arrow between steps in a row, the last (the book) marked */
+.doc ol.loop { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px 30px; counter-reset: step; margin-block: var(--s-5) var(--s-6); }
+.doc ol.loop li { position: relative; margin: 0; padding: 12px 14px; border-radius: var(--r-md);
+  background: var(--p-surface); box-shadow: inset 0 0 0 1px var(--line); counter-increment: step; }
+.doc ol.loop li + li { margin-top: 0; }
+.loop b { display: block; font: 500 15px/1.3 var(--font-text); color: var(--p-ink); }
+.loop b::before { content: counter(step, decimal-leading-zero); display: block; margin-bottom: 4px; font: 400 12px/1 var(--font-mono); color: var(--p-muted); }
+.loop span { display: block; margin-top: 2px; font-size: var(--t-small); color: var(--p-muted); line-height: 1.35; }
+.loop li:not(:last-child)::after { content: "\2192"; position: absolute; right: -22px; top: 50%; transform: translateY(-50%); color: var(--p-muted); }
+@media (min-width: 640px) { .loop li:nth-child(4n)::after { content: none; } }
+.doc ol.loop li:last-child { background: var(--p-accent); box-shadow: none; }
+.loop li:last-child :is(b, span) { color: var(--p-accent-ink); }
+.loop li:last-child b::before { color: color-mix(in oklab, var(--p-accent-ink) 70%, var(--p-accent)); }
+@media (max-width: 639px) {
+  .doc ol.loop { grid-template-columns: minmax(0, 1fr); gap: 26px; }
+  .loop li:not(:last-child)::after { content: "\2193"; right: auto; left: 22px; top: auto; bottom: -24px; transform: none; }
+}
+
+/* ------------------------------------------------------------ footer: the home page's sky slab, without the big close */
+.doc-foot.footer--statement { padding-block: var(--s-8) var(--s-6); }
+.doc-foot .closing__links { gap: var(--s-7); }
