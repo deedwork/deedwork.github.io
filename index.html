@@ -218,7 +218,7 @@
       </div>
       <div class="nav__item"><a class="nav__link" href="#rulepages">Analyzers</a></div>
       <div class="nav__item"><a class="nav__link" href="#packages">Packages</a></div>
-      <div class="nav__item"><a class="nav__link" href="/reference#ai-tools">AI tools</a></div>
+      <div class="nav__item"><a class="nav__link" href="/ai">AI agents</a></div>
       <div class="nav__item"><a class="nav__link" href="#faq">Questions</a></div>
     </nav>
     <div class="nav__actions">
@@ -234,10 +234,11 @@
   <section class="hero hero--centred" data-enter aria-labelledby="hero-h">
     <div class="wrap"><div class="hero-text">
       <div class="hero__c">
-        <a class="pill" href="/changelog"><span>Version 0.99.0</span><span class="muted">Read the changelog</span></a>
-        <h1 id="hero-h" aria-label="An event framework for .NET 10 teams">An event framework for .NET 10 teams</h1>
-        <p class="hero__lead">Every change is a command: it passes its named rules and is written as events. Screens and the API call one gate, IApp; caching and messaging plug in behind it.</p>
-        <div class="btn-row"><a class="btn btn--primary" href="/getting-started">Get started</a><a class="btn btn--secondary" href="/reference">Read the reference</a></div>
+        <p class="t-label">An event framework for .NET 10 teams and their coding agents</p>
+        <h1 id="hero-h" aria-label="The build checks what your agent writes">The build checks what your agent writes</h1>
+        <p class="hero__lead">Every change is a command: it passes its named rules and is written as events, through one gate, IApp. Analyzer rules catch the rest at build time, and each has a page with the right fix and the wrong one. The Claude Code plugin teaches the agent the same rules.</p>
+        <div class="btn-row"><a class="btn btn--primary" href="/getting-started">Get started</a><a class="btn btn--secondary" href="/ai">Build with AI agents</a></div>
+        <p class="t-small"><a class="link" href="/reference">Read the reference</a></p>
       </div>
       <div class="hero__window" data-fx="gradient-mesh" data-fx-seed="8496" role="img" aria-label="The Courses screen of the Enrolment sample: the menu, the Define course button, the status filter and four course cards with their free seats">
         <div class="ly-piece" aria-hidden="true">
@@ -267,6 +268,29 @@
         </div>
       </div>
     </div></div>
+  </section>
+
+  <section class="section" id="agents" style="--hm: 2" aria-labelledby="agents-h">
+    <div class="wrap">
+      <div class="section-head section-head--row">
+        <div>
+          <h2 id="agents-h">Written by agents, checked by the build</h2>
+          <p>A coding agent writes with general .NET habits. In a Deedwork project the build rejects them, the rule page says how to fix them, and the build warns when a command's named rule has no scenario.</p>
+        </div>
+        <a class="link" href="/ai">Build with AI agents</a>
+      </div>
+      <div class="grid">
+        <div class="card span-3"><h3>Skills</h3><p>Nine documents, one per task: slices, screens, messaging, data, tests, diagnostics, the project model.</p><a class="link" href="/ai#what-the-agent-gets">The skills</a></div>
+        <div class="card span-3"><h3>Build checks</h3><p>Each DW code has a page with the right fix and the wrong one. Errors fail the build; the agent fixes the code, not the diagnostic.</p><a class="link" href="/rules/">All rule pages</a></div>
+        <div class="card span-3"><h3>Scenarios</h3><p>Given, when, then: each one is a test. The build warns when a command's named rule has no scenario.</p><a class="link" href="/book#3-scenarios">How scenarios work</a></div>
+        <div class="card span-3"><h3>The book</h3><p>Who can do what, in which order, with verified examples, without reading the code.</p><a class="link" href="/sample-book/en/">Open the sample's book</a></div>
+      </div>
+      <div class="grid" style="margin-top: var(--card-gap)">
+        <div class="card span-12"><h3>Install the plugin, once per clone</h3>
+<pre class="src"><span data-n="$">claude plugin marketplace add deedwork/deedwork.github.io</span><span data-n="$">claude plugin install deedwork@deedwork --scope project</span></pre>
+          <p>Other tools such as Cursor or Codex: link <code>AGENTS.md</code>. Team setup and versions: <a class="link" href="/ai#set-up-claude-code">Build with AI agents</a>.</p></div>
+      </div>
+    </div>
   </section>
 
   <section class="section bg-mist" id="screens" style="--g-screen: 100svh" aria-labelledby="screens-h">
@@ -435,7 +459,7 @@
       <div class="section-head">
         <h2 id="tools-h">Works with the tools you already run</h2>
         <p>SQLite or PostgreSQL for the records, Redis for a shared cache, RabbitMQ between applications, OpenTelemetry for traces.</p>
-        <a class="link" href="/reference#ai-tools">Set up the Claude Code plugin</a>
+        <a class="link" href="/ai">Set up Claude Code or another agent</a>
       </div>
       <div class="frame dg-frame">
         <div class="dg" data-diagram='{"layout":"hub","motion":{"pulse":"none"},"alt":"Deedwork in the middle of SQLite, PostgreSQL, Redis, RabbitMQ, OpenTelemetry, htmx, Playwright and Claude Code.","center":{"label":"Deedwork"},"spokes":[{"label":"SQLite","icon":"sqlite"},{"label":"PostgreSQL","icon":"postgres"},{"label":"Redis","icon":"redis"},{"label":"RabbitMQ","icon":"rabbitmq"},{"label":"OpenTelemetry","icon":"opentelemetry"},{"label":"htmx","icon":"htmx"},{"label":"Playwright","icon":"playwright"},{"label":"Claude Code","icon":"claude-code"}]}'></div>
@@ -454,7 +478,7 @@
           <div class="faq__item"><h3>Who styles the application's screens?</h3><p>The application. Screens use Tailwind and Basecoat classes; your build runs the Tailwind CLI 4.x, and the package ships the list of classes it uses.</p></div>
           <div class="faq__item"><h3>Can the framework's analyzers be turned off?</h3><p>A single rule, yes: set its severity in .editorconfig (for example <code>dotnet_diagnostic.<wbr>DW005.<wbr>severity = none</code>), as with any Roslyn analyzer. All of them, only in a project that holds no handlers, requests or database contexts, such as an Aspire AppHost: <code>&lt;DeedworkAnalyzers&gt;<wbr>false<wbr>&lt;/DeedworkAnalyzers&gt;</code> also turns off the source generators the framework needs, so a hosted app with handlers in such a project does not start.</p></div>
           <div class="faq__item"><h3>Are the framework's packages signed?</h3><p>The packages are not author-signed; nuget.org adds its own repository signature to every package it hosts. The assemblies have no strong name, which modern .NET does not require.</p></div>
-          <div class="faq__item"><h3>Is there help for AI coding tools?</h3><p>Yes: a Claude Code plugin carries the skill documents. In a project, each developer runs two commands once per clone: <code>claude plugin marketplace add <wbr>deedwork/<wbr>deedwork.github.io</code> registers the marketplace, then <code>claude plugin install <wbr>deedwork@deedwork <wbr>--scope project</code> installs the plugin. Team setup, pinning a release and other tools such as Cursor or Codex: see <a href="/reference#ai-tools">AI tools</a> in the reference.</p></div>
+          <div class="faq__item"><h3>Is there help for AI coding tools?</h3><p>Yes: a Claude Code plugin with nine skills, and an <code>AGENTS.md</code> for other tools. Setup, what the agent knows and how to review its work: <a href="/ai">Build with AI agents</a>.</p></div>
                   </div>
       </div>
     </div>

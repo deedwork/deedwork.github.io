@@ -3,5 +3,5 @@ permalink: /:path/:basename
 plugins:
   - jekyll-seo-tag
 exclude:
-  - ai
+  - ai/deedwork
   - README.md

@@ -1236,9 +1236,9 @@ versions without notice.
 
 ## AI tools
 
-In a project that uses the framework, an AI coding tool (Claude Code, Cursor, Codex …) writes with general .NET habits: `db.Add` in the handler, a service
-layer, checking the rule on the screen. To correct this, the framework comes with **skill documents** (in English: only the AI reads them): each answers a single task, with a short "do / don't" list, the smallest correct example that compiles,
-and links to the pages of this site for details. They are in the public repository `deedwork/deedwork.github.io` (folder `ai/deedwork`).
+Setting up Claude Code or another coding agent, what the agent knows and when, the correctness loop, the lines for the project's
+`CLAUDE.md`, how to review the agent's work, and the plugin's versions: [Build with AI agents](/ai). The skill documents, for
+reference (in English: only the agent reads them; in the public repository `deedwork/deedwork.github.io`, folder `ai/deedwork`):
 
 | Skill | When |
 |---|---|
@@ -1248,47 +1248,6 @@ and links to the pages of this site for details. They are in the public reposito
 | `deedwork-long-work` | Follow-up work, timed follow-up work, batch |
 | `deedwork-data` | Id, record, context, migration, "no values are generated in the database" |
 | `deedwork-caching` | Caching a query result |
-| `deedwork-testing` | Tests |
+| `deedwork-testing` | Tests, and scenarios: the book's verified examples |
 | `deedwork-diagnostics` | Every DW diagnostic (what it asks, the right and the wrong fix) and startup errors |
 | `deedwork-model` | What is in the project: the catalog (a model file or the running application) |
-
-### Claude Code (plugin)
-
-The plugin comes from the public repository (`deedwork/deedwork.github.io`; the site repository where the documentation is published). In a project that uses it, each
-developer does this once per clone (the first command registers the repository as a plugin marketplace; without it the second one fails):
-
-```bash
-claude plugin marketplace add deedwork/deedwork.github.io      # marketplace: the public repository
-claude plugin install deedwork@deedwork --scope project         # plugin; written to the project's .claude/settings.json
-```
-
-For a team, you can declare the marketplace once in the project's `.claude/settings.json`, which you commit to the project's repository:
-`claude plugin marketplace add deedwork/deedwork.github.io --scope project` writes it there, or write it by hand as below. When a developer trusts the folder,
-Claude Code registers the marketplace. This setting does not install the plugin: each developer still runs the `claude plugin install` command above once per clone:
-
-```json
-{
-  "extraKnownMarketplaces": {
-    "deedwork": { "source": { "source": "github", "repo": "deedwork/deedwork.github.io" } }
-  },
-  "enabledPlugins": { "deedwork@deedwork": true }
-}
-```
-
-### Versions and updates
-
-The plugin's version starts with the version of the framework its skills were written for (`0.99.0`); a corrected copy of the
-skills for the same framework version adds `+skills.N` (for example `0.99.0+skills.1`). Claude Code installs a new copy only when this version changes.
-Auto-update is off by default for this marketplace (as for every marketplace outside Anthropic's own): turn it on in `/plugin` (Marketplaces tab), or
-get the newest copy by hand with `claude plugin marketplace update deedwork` and then `claude plugin update deedwork@deedwork`. To stay on the skills of
-one framework release, pin the marketplace to that release's tag: `claude plugin marketplace add deedwork/deedwork.github.io#v0.99.0`, or `"ref": "v0.99.0"`
-next to `"repo"` in the JSON above. To move a pinned project to a newer release, remove the marketplace (`claude plugin marketplace remove deedwork`;
-this also uninstalls the plugin) and add it again with the new tag, then install the plugin again. The commands are described in Claude Code's
-documentation: [Install and manage plugins](https://code.claude.com/docs/en/plugins/install).
-
-### Other tools
-
-A project's own `AGENTS.md` links to the index of the skills (when, which file):
-<https://github.com/deedwork/deedwork.github.io/blob/main/ai/deedwork/AGENTS.md>. For a copy that does not change under the project, copy the
-`ai/deedwork` folder of the public repository at a release tag (for example `v0.99.0`) into the project and link the copied `AGENTS.md`; the skill
-links inside it are relative, so they work in the copy. Claude Code reads `AGENTS.md` only when there is no `CLAUDE.md`; for Claude Code the way is the plugin.

@@ -59,7 +59,8 @@ claude plugin marketplace add deedwork/deedwork.github.io
 claude plugin install deedwork@deedwork --scope project
 ```
 
-Team setup, pinning a release, updates and other tools (Cursor, Codex): [AI tools](/reference#ai-tools).
+Team setup, the lines for the project's `CLAUDE.md`, reviewing the agent's work, versions and other tools (Cursor, Codex):
+[Build with AI agents](/ai).
 
 ## No strong names
 
@@ -70,7 +71,9 @@ boundary: any assembly with an allowed name can call them, and they can change b
 ## Other pages
 
 - [Reference](/reference): anatomy of a slice, running commands and queries, the API, multiple languages, concurrency, batch jobs, the diagnostics table
-- [AI tools](/reference#ai-tools): the Claude Code plugin, its versions, and the skills for other tools
+- [Build with AI agents](/ai): the Claude Code plugin, the project instructions, reviewing the agent's work, and the skills for other tools
+- [Rules](https://deedwork.github.io/rules/): a page for every build-time check; [The application's book](/book) and
+  [the sample application's book](/sample-book/en/)
 - [Getting started](/getting-started), [Database providers](/providers), [Common mistakes and good practices](/best-practices)
 - [Screens](/ui-standard), [Messaging](/messaging), [Caching](/caching), [Read trail](/read-trail),
   [External data sources](/external-sources), [Telemetry](/telemetry)

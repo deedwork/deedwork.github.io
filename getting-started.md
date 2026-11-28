@@ -3,6 +3,15 @@
 Deedwork is an event-based application framework for .NET 10; the [Overview](/overview) explains the model. Below: the smallest working
 application, then a table of where to read next. The [Reference](/reference) has the details.
 
+**Working with an agent?** Install the Claude Code plugin and add the project instructions
+([Build with AI agents](/ai#set-up-claude-code); other tools: [AGENTS.md](/ai#other-tools)), then ask the agent to build the application
+below. Have it run `dotnet build` and `dotnet run` from the command line: it prints the same two lines as in [section 3](#3-running-it).
+
+```bash
+claude plugin marketplace add deedwork/deedwork.github.io
+claude plugin install deedwork@deedwork --scope project
+```
+
 ## 1. The project (from the packages)
 
 The framework comes as NuGet packages (`Deedwork.*`, nuget.org; version 0.99.0). The analyzers and code generators (id members, the interceptor for `FindAsync`
@@ -60,16 +69,6 @@ The framework does not package Tailwind: the application runs its own compiler, 
 ```
 
 `wwwroot/app.css` is regenerated on every build; if the file is missing, the app logs warning 1006 at startup in development and the screens appear unstyled.
-
-### Using Claude Code?
-
-The `deedwork` plugin teaches Claude Code to write Deedwork code (skills for slices, screens, messaging, data, tests and the build
-diagnostics). Run both commands once per clone of your project: the first registers the plugin's marketplace, the second installs the plugin.
-
-```bash
-claude plugin marketplace add deedwork/deedwork.github.io
-claude plugin install deedwork@deedwork --scope project
-```
 
 ## 2. First module: id, record, context, two commands
 
@@ -235,4 +234,4 @@ Rejected: Book is already on loan (Available)
 | The application's book (chapters, scenarios, static copy) | [The application's book](/book) |
 | What changed, what it broke | [Changelog](/changelog) |
 | A full sample application, read as a book | [The sample application's book](/sample-book/en/) (course enrolment: screens, processes, authorization, verified examples) |
-| Writing with an AI coding tool (Claude Code plugin `deedwork`, for other tools `ai/deedwork/AGENTS.md`) | [Reference: AI tools](/reference#ai-tools) (team setup, versions, other tools) |
+| Writing with an AI coding agent (setup, what it knows, reviewing its work) | [Build with AI agents](/ai) |

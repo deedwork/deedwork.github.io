@@ -33,6 +33,21 @@ You can read it in two places:
 - **"Requests in no chapter":** the requests that are in no chapter, by module. The book of an application without chapters is only this block.
 - **Readable listing:** the board as text ("Show as a list"); screen readers and print read it, and on a narrow screen it is open instead of
   the board.
+- **From the board to the details and back:** an operation or list box (its count line too) leads to the column's part of the readable
+  listing; each column's part ends with "↑ back to the board · column N": on a wide screen to the column on the board, on a narrow one to its
+  list item (the item has "details ↓"). In the developer tools the link to the operation's flow ("Show flow →") is in the listing's
+  operation row.
+- **Absence is said outright** (a grey line with a dashed border; a short word on the box and in the list): an operation without rules "No
+  rules: apart from access, it is never rejected" ("no rules"; because an unnamed rejection is an error, `DW019`; not said in a build without
+  the analyzers); a column without an example "No example has been run" ("no example run"); a column that needs a permission, a role or
+  signing in, without a "cannot run it" line, "No example of an unauthorized attempt" (not looked for on a column open to everyone, the
+  system's, or one whose access is unknown); a state no transition leaves "Final state: no move to another state from here" ("final state";
+  found from the transitions, not written by hand; not said in a process with an operation whose place could not be found or a transition
+  whose effect cannot be read).
+- **Summary** (under the intro): the number of operations and lists (each once; a reference to another chapter and a user flow are not
+  counted), the rules (with their own example, with an example in another operation, without one), the examples run, the columns without an
+  example and the columns without an unauthorized attempt. The counts lead to "The summary's lists" at the end of the page, the lists to the
+  columns and the rule lines.
 
 ## 2. Chapters
 
@@ -303,7 +318,7 @@ dotnet build -t:DeedworkBook -p:DeedworkBookPath=../book-out
   decision.
 - **What:** a folder per language (`tr/index.html`, `en/index.html`), a language chooser `index.html` at the root, a shared `book.css` and
   `icon.svg`. No script and no external resource, relative links: it opens from disk or is copied into a subfolder of a site. The copy's title
-  is "Book · {the assembly's name}", with "generated: version X" under it (no time stamp: the same input gives the same files). Access is
+  is "Book · {the assembly's name}", with "generated: version X" under it (no time stamp and no date: the same input gives the same files). Access is
   `Static`; there are no links to the developer tools.
 - **The examples** are read from the project folder's `deedwork-scenarios/` records (the tool is given the project folder as the content root).
 - **Never published:** `deedwork-book/**` and `deedwork-scenarios/**` (and a custom `DeedworkBookPath`) are removed from `Content` and `None`.
@@ -339,3 +354,15 @@ dotnet exec --depsfile bin/Debug/net10.0/Shop.Web.deps.json --runtimeconfig bin/
 The catalog carries only types and names. Scenario values are test values and **go into the repository with the record file and show in the
 static copy**: do not put real personal data (a real name, e-mail or identity number) in a scenario; use made-up people. Secret fields
 (`[Secret]`) are never written to the file.
+
+## 10. Reviewing a change
+
+When a person or a coding agent changes the application, review the change in two more places than the code diff:
+
+- **The scenario record's diff** (`deedwork-scenarios/*.json`, section 6): every added, changed or removed example shows there as given,
+  when and then. If the scenarios changed and the record did not, the `RecordIsCurrent` test fails.
+- **The book of the changed version** (`/_deedwork/book`, or the static copy): open the chapters the change touches and read the order of
+  the operations, "Who can do it", the rules marked "no example", "Requests in no chapter" and the warnings at the top.
+
+A rule marked "no example" has no verified example yet; a new request under "Requests in no chapter" is in no chapter of the book. Both
+are questions for the change's author. For a change written by a coding agent: [Build with AI agents](/ai#reviewing-agent-output).

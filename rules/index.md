@@ -2,6 +2,8 @@
 
 Every code the Deedwork analyzers, the suppressor and the experimental APIs report, with its default severity. Each page says what the rule wants, shows an example, and gives the right fix and the wrong one.
 
+The help link the compiler shows next to a code opens its page here. The `deedwork-diagnostics` skill carries the same table for coding agents ([Build with AI agents](/ai)).
+
 ## Analyzer rules
 
 | Code | Severity | Title |

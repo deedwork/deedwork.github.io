@@ -119,6 +119,37 @@ ul.rules .on{color:var(--command-text);font-size:13px;white-space:nowrap;text-de
 .dump .ex b{font-weight:600;color:var(--muted-foreground);display:inline-block;min-width:68px;margin-right:6px}
 .dump .ex table{border-collapse:collapse;font-size:13px;margin-top:4px;display:block;max-width:100%;overflow-x:auto}
 .dump .ex th,.dump .ex td{text-align:left;padding:4px 10px;border-bottom:1px solid var(--line)}
+/* K12 (user decisions 2026-11-28, with the mockup): the summary under the intro, box -> listing and back, what is missing said outright (grey,
+   a dashed border: not the warning colour) */
+.digest{border:1px solid var(--line);border-radius:8px;background:var(--panel);padding:8px 12px;margin-top:12px;max-width:90ch}
+.digest h2{margin:0 0 6px;font-size:14px}
+.digest dl{display:flex;flex-wrap:wrap;gap:6px 22px;margin:0}
+.digest dl>div{display:flex;flex-direction:column;min-width:0}
+.digest dt{font-size:13px;color:var(--muted-foreground)}
+.digest dd{margin:0;font-size:15px;font-weight:600}
+.digest dd a,.digest dd small a{color:var(--command-text)}
+.digest dd small{font-weight:400}
+.digest .gap dd a{color:var(--warn)}
+.absent{color:var(--muted-foreground);font-size:13px;border:1px dashed var(--line);border-radius:4px;padding:0 6px;display:inline-block;background:var(--card)}
+.dump .lack{margin:4px 0 0}
+.dump p.back{margin:6px 0 0;font-size:13px}
+.dump p.back a{color:var(--command-text)}
+.dump p.back .narrow{display:none}
+.dump ol.cols>li{scroll-margin-top:12px}
+.dump ol.cols>li:target{outline:2px solid var(--focus);outline-offset:6px;border-radius:6px}
+/* a column of the board as a link target: beside the sticky row names, not under them */
+.scroll{scroll-padding-left:100px}
+.board-svg g[id]{scroll-margin:24px 0 0 100px}
+.board-svg g:target .colno{color:var(--focus)}
+.board-svg .count{color:var(--command-text);text-decoration:underline}
+.board-svg .tail{color:var(--muted-foreground);font-weight:400}
+.book-list li{scroll-margin-top:12px}.book-list li:target{outline:2px solid var(--focus);outline-offset:2px;border-radius:4px}
+.book-list .det{color:var(--command-text)}
+.digest-lists{margin-top:28px}.digest-lists h3{border-top:1px solid var(--line);padding-top:12px}.digest-lists h4{font-size:14px;margin:10px 0 4px}
+.digest-lists ul{margin:0;padding-left:18px;font-size:14px}.digest-lists li{overflow-wrap:anywhere}
+.digest-lists a{color:var(--command-text)}
+.digest-lists h3:target,.digest-lists h4:target{outline:2px solid var(--focus);outline-offset:4px}
+@media (max-width:48rem){.dump p.back .wide{display:none}.dump p.back .narrow{display:inline}}
 @media (max-width:600px){body{padding:16px 16px 40px}.rows{width:76px}.rows .r{padding:6px}.dump dl{grid-template-columns:1fr}.dump dt{margin-top:4px}}
 @media print{.scroll{overflow:visible}.board-svg{max-width:100%;height:auto}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}

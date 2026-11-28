@@ -3,7 +3,7 @@
 Release notes for the framework, newest first. Each release has: **Changed** (visible to consumers; breaking changes are marked), **New**, **Fixed**,
 **Schema** (changes to the framework's tables that need a migration, and a data step where needed), **Internal**. All packages are released with a single version.
 
-- **After 0.99 (unreleased; the packages are unchanged, the public site and the Claude Code plugin):**
+- **After 0.99 (unreleased; the public site, the Claude Code plugin and the developer tools' book):**
   - **Fixed (setup):** the plugin's setup is given everywhere as two commands: first `claude plugin marketplace add deedwork/deedwork.github.io`,
     then `claude plugin install deedwork@deedwork` (the home page's questions gave only the second one, which fails on its own). The home page's
     menu has "AI tools", Getting started has a short Claude Code step, and the overview links to it.
@@ -41,6 +41,27 @@ Release notes for the framework, newest first. Each release has: **Changed** (vi
     released 0.99 note no longer carries internal stage codes or private test project names. License and notice have readable pages
     (/license, /notice), each page has one top heading, and page addresses have no `.html`. Updating the plugin by hand is the same two
     commands everywhere.
+  - **New (the book; `Deedwork.Core.Web.DevTools`, the developer page and the static copy):** an operation or list box on the board (its count
+    line too) leads to the column's part of the readable listing, and each column's part goes back with "↑ back to the board · column N" (on a
+    narrow screen to its list item, which has "details ↓"). Absence is said outright (a grey line with a dashed border): "No rules: apart from
+    access, it is never rejected", "No example has been run", "No example of an unauthorized attempt" on a column that needs a permission, a
+    role or signing in, and "Final state: no move to another state from here", found from the transitions; short words on the box and in the
+    list ("no rules", "no example run", "final state"). Under the intro a summary: operations, lists and pages, rules (with their own example,
+    with an example in another operation, without one), examples run, columns without an example and columns without an unauthorized attempt;
+    the counts lead to lists at the end of the page. **Changed:** on the developer page an operation box now links to the listing instead of the
+    flow diagram; the flow link ("Show flow →") is in the listing's operation row. The copy has no date (the same input gives the same bytes).
+  - **New (building with AI agents):** a site page, [Build with AI agents](/ai): what the agent gets (the nine skills, each
+    linked to its view in the public repository, the rule pages, the model file), setting up Claude Code and other tools, what the agent knows
+    and when, the loop from the skill through the build and the rule page to the scenarios and the book, a checklist for reviewing the agent's
+    pull request (the scenario record's diff, suppressions, named rules, the book), lines to copy into the project's `CLAUDE.md` (build and
+    test from the command line, never suppress a DW diagnostic, update the scenario record) and `@AGENTS.md` for projects that use more than
+    one tool, limits, versions. The home page's hero says what the build checks for the agent, its menu has "AI agents", and a new section
+    links the skills, the rule pages, the scenarios and the sample's book. Getting started starts with a short path for working with an agent;
+    the Reference's "AI tools" keeps the skill table and points to the page. The book has a section on reviewing a change. The plugin is
+    `0.99.0+skills.3` (its index links the new page for setup).
+  - **New (site navigation):** every page of the site (not the home page) has the same menu: Overview, Getting started, Reference, Book,
+    Rules, AI agents, with the current page marked. The rule index says that the compiler's help link opens these pages and that the
+    `deedwork-diagnostics` skill carries the same table for agents; the overview links the rules and the sample's book.
 
 - **v0.99 — the framework is named Deedwork (released):**
   - **Changed (screen behaviour):** `[Action(Confirm = "…")]` and the forms' `Confirm` parameter (`AppForm`, `CommandForm`,
