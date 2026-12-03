@@ -3,12 +3,12 @@
 Release notes for the framework, newest first. Each release has: **Changed** (visible to consumers; breaking changes are marked), **New**, **Fixed**,
 **Schema** (changes to the framework's tables that need a migration, and a data step where needed), **Internal**. All packages are released with a single version.
 
-- **After 0.99 (unreleased; the public site, the Claude Code plugin and the developer tools' book):**
+- **v0.99.1 — "what changed" in the book, the developer tools' book, the public site and the Claude Code plugin (released):**
   - **Fixed (setup):** the plugin's setup is given everywhere as two commands: first `claude plugin marketplace add deedwork/deedwork.github.io`,
     then `claude plugin install deedwork@deedwork` (the home page's questions gave only the second one, which fails on its own). The home page's
     menu has "AI tools", Getting started has a short Claude Code step, and the overview links to it.
-  - **New (versions):** the plugin's version is `0.99.0+skills.1`: corrected skills for the same framework version add `+skills.N` (Claude Code
-    replaces an installed copy only when the version changes). Pinning the skills of one framework release (`…#v0.99.0`), updating by hand
+  - **New (versions):** the plugin's version starts with the framework's version (`0.99.1` with this release); corrected skills for the same
+    framework version add `+skills.N` (Claude Code replaces an installed copy only when the version changes). Pinning the skills of one framework release (`…#v0.99.0`), updating by hand
     (`claude plugin marketplace update deedwork`, then `claude plugin update deedwork@deedwork`) and team setup (`--scope project`) are documented.
   - **Fixed (other tools):** for tools such as Cursor and Codex, the full address of `AGENTS.md` and how to copy the folder into a project are
     documented; the public repository has a root README.
@@ -32,7 +32,7 @@ Release notes for the framework, newest first. Each release has: **Changed** (vi
     providers and the Reference have headings for their long paragraphs (existing links keep working). More sentences say who acts ("you" for what the
     developer does, the framework or the build for what happens by itself), and the screen standard's decision table says why each earlier
     choice changed.
-  - **Fixed (site texts, third step; plugin `0.99.0+skills.2`):** every rule page (the compiler's help link) has the compiler's title, a
+  - **Fixed (site texts, third step):** every rule page (the compiler's help link) has the compiler's title, a
     one-line example, links to the pages that document the rule and a link to the new rule index (/rules/: every code with its severity
     and title); the diagnostics skill carries the same per code in `rules.md`, and its wrong fixes read "Suppressing it". The screen standard's
     build-time information heading covers only DW069 (DW055, DW043-DW046 and DW021 are errors), and a create command that takes its own id is
@@ -57,8 +57,8 @@ Release notes for the framework, newest first. Each release has: **Changed** (vi
     test from the command line, never suppress a DW diagnostic, update the scenario record) and `@AGENTS.md` for projects that use more than
     one tool, limits, versions. The home page's hero says what the build checks for the agent, its menu has "AI agents", and a new section
     links the skills, the rule pages, the scenarios and the sample's book. Getting started starts with a short path for working with an agent;
-    the Reference's "AI tools" keeps the skill table and points to the page. The book has a section on reviewing a change. The plugin is
-    `0.99.0+skills.3` (its index links the new page for setup).
+    the Reference's "AI tools" keeps the skill table and points to the page. The book has a section on reviewing a change. The plugin's
+    index links the new page for setup.
   - **New (site navigation):** every page of the site (not the home page) has the same menu: Overview, Getting started, Reference, Book,
     Rules, AI agents, with the current page marked. The rule index says that the compiler's help link opens these pages and that the
     `deedwork-diagnostics` skill carries the same table for agents; the overview links the rules and the sample's book.
@@ -67,7 +67,34 @@ Release notes for the framework, newest first. Each release has: **Changed** (vi
     for dark), and the home page's sober code colours; text, links and code meet the 4.5:1 contrast of WCAG AA in both. A page with four
     or more main headings has its contents: a column on the right on a wide screen, a closed "On this page" list under the title on a
     narrower one; a rule page has a link back to the rules instead. Heading links (#) and the contents are written when the site is built:
-    the pages load no script and no stylesheet from another site. The sample's book is unchanged.
+    the pages load no script and no stylesheet from another site. The new look does not touch the sample's book.
+  - **New ("What changed" in the book; optional, off by default):** the static copy can be written compared with a base
+    (`dotnet build -t:DeedworkBook -p:DeedworkBookSince=main`, in the tool `book … --since <ref>`): under the introduction a "What changed
+    since {base}" section says in plain sentences what changed in access, removed examples, reworded, removed and added rules, operations,
+    and added or changed examples; access and removed examples in the warning colour, and a tag in each changed column that leads to the
+    section. The base is two committed summary files and the scenario records as they are in git; it is turned on with
+    `<DeedworkSummaryFiles>true</DeedworkSummaryFiles>`. **The rules file** `deedwork-rules.json` (one per project: the rules, their codes,
+    sentences and translations, the rules of each command); when it is missing, stale or not needed, the new analyzer rule **DW070** (error)
+    stops the build. **The access file** `deedwork-scenarios/access.json` (in the host: the state of the policy and the "Who can do it" lines
+    of every command and query, in every language); a tool checks it in the host's Debug build (not checked in Release or when publishing,
+    said in one line). One command writes both: `dotnet build -p:DeedworkSummaryUpdate=true`. If the base has no files yet, only the examples
+    are compared; the rules of a module with no rules file in the repository are not compared, and a note line says so. Without a base the
+    copy's pages are the same (`book.css` only gained lines); the developer page and the path of the application's requests did not change.
+    The tool comes in the package with its own `Deedwork.Tools.runtimeconfig.json` (`tools/model/`). **Changed:** the book does not count
+    `access.json` in the scenario records folder as an example record. Docs: the book's new "11. What changed" section, and the diff of the
+    two files in the review checklists (the book, the AI page, the `deedwork-testing` skill).
+  - **Changed (breaking, narrow; test project name):** the scenario runner (`ScenarioTests`) of a test project named `access` stops with a
+    clear message: its record's name (`access.json`) would clash with the book's access file. This holds with "What changed" off too. Way
+    out: rename the test project.
+  - **Changed (breaking, narrow; translations):** 83 new developer tools texts (`DevToolsTexts.Book…`: the book's summary and absence lines,
+    the "What changed" section). A host that fully declares a language the framework does not translate and references
+    `Deedwork.Core.Web.DevTools` translates these too; otherwise DW033 stops the build. Way out: translate them, or declare the language as
+    partial (`<DeedworkPartialLanguages>`; the missing ones appear in the default language).
+  - **New (the sample's book):** in the site's sample book, defining a course, archiving a course without students and subscribing a student
+    to a course have a run example of the real path in their own chapters, and the "course defined" line shows the capacity too ("Capacity: 5").
+  - **Fixed (frequently asked questions):** the home page's answer on turning off the analyzers is clear: one rule is turned off with
+    `.editorconfig`; all of them (`DeedworkAnalyzers=false`, which also turns off the code generators the framework needs) only in a project
+    that holds no handlers, requests or database contexts (such as an Aspire AppHost).
 
 - **v0.99 — the framework is named Deedwork (released):**
   - **Changed (screen behaviour):** `[Action(Confirm = "…")]` and the forms' `Confirm` parameter (`AppForm`, `CommandForm`,

@@ -357,12 +357,172 @@ static copy**: do not put real personal data (a real name, e-mail or identity nu
 
 ## 10. Reviewing a change
 
-When a person or a coding agent changes the application, review the change in two more places than the code diff:
+When a person or a coding agent changes the application, review the change in these places as well as the code diff:
 
 - **The scenario record's diff** (`deedwork-scenarios/*.json`, section 6): every added, changed or removed example shows there as given,
   when and then. If the scenarios changed and the record did not, the `RecordIsCurrent` test fails.
+- **The diff of the book's summary files** (`deedwork-rules.json` and `deedwork-scenarios/access.json`; when the feature is on, section 11):
+  a changed rule sentence, rule code or "Who can do it" line of an operation shows here. An access change nobody asked for (for example a
+  list opened to everyone) is easiest to catch here.
 - **The book of the changed version** (`/_deedwork/book`, or the static copy): open the chapters the change touches and read the order of
-  the operations, "Who can do it", the rules marked "no example", "Requests in no chapter" and the warnings at the top.
+  the operations, "Who can do it", the rules marked "no example", "Requests in no chapter" and the warnings at the top. If you write the
+  static copy compared with a base, its "What changed" section at the top gives the difference in plain sentences (section 11).
 
 A rule marked "no example" has no verified example yet; a new request under "Requests in no chapter" is in no chapter of the book. Both
 are questions for the change's author. For a change written by a coding agent: [Build with AI agents](/ai#reviewing-agent-output).
+
+## 11. What changed
+
+In a team where a coding agent writes the code, a person does not read the book from the start after every change; the first question is
+"what changed since the last version?". The real worry is a change nobody asked for: the request was "raise the approval period to 5 days",
+and the change also says "everyone can see the list of people". For this, the static copy can be written compared with a **base** (for
+example `main`, or the tag of the last release): at the top of the copy, under the introduction, a "What changed since {base}" section says
+in plain sentences how the rules, the access (who can do it), the operations and the examples differ.
+
+### What it shows
+
+- **Groups, in this order** (an empty group is not written): access, removed examples, reworded rules, removed and added rules, operations
+  (added, removed, renamed), added examples, changed examples. The access and removed example groups are in the warning colour: they are the
+  easiest to miss.
+- **An access item** shows the operation's old and new "Who can do it" lines (the old one struck through). If the policy changed (for
+  example the policy was removed and everyone can do everything), it is one item.
+- **A rule item:** the sentence, the label and the code are compared separately; an item is written even if only one of them changed.
+  Removed and added rules are one item per command.
+- **An example item:** if the operation of a removed example has no example left that succeeds (the rest are all rejections), or no example
+  at all, a note says so.
+- **Links:** the section starts with the base line (the base and the short commit) and a count per group; "changes since {base}: N" in the
+  copy's top line leads to the section (N is the number of items). In the detail of each changed column a "changed since {base}" tag leads
+  back to the section.
+- **Matching is not by the shown name:** it is by the operation type's full name, the rule's id (the declaring type and the member name) and
+  the example's scenario class and title. A rule whose member was renamed (its code is the member's name by default) shows as "removed + added"; if its sentence is the same, a note says
+  "the code was probably renamed". A change in the order of the examples gives no item.
+- **Not compared:** who holds which role (it is data in the application's role settings, not code).
+- **When nothing changed** the section is still written: "No changes: rules, access, operations and examples are the same."
+- **Only in the static copy,** when a base is given. The developer page (`/_deedwork/book`) does not change; there is no work on the path
+  of the application's requests.
+
+### Turning it on
+
+It is off by default. Turn it on in the project file:
+
+```xml
+<PropertyGroup>
+  <DeedworkSummaryFiles>true</DeedworkSummaryFiles>
+</PropertyGroup>
+```
+
+For the rules file, in every project with commands or rules (including the module's library); for the access file, in the host. You can
+also write it once in the solution's `Directory.Build.props`: test projects and the framework's projects are always exempt, and a project
+with no rules or commands is not asked for a rules file. It is off by default because a project with the feature on and no file does not
+build; an application that upgrades the framework should not stop building by itself. After turning it on, write the files once (the
+command below), review the diff and commit it.
+
+### The two summary files
+
+Both are committed: the base is these files and the scenario records as they are in git. A side benefit: a rules or access change also
+shows in readable form in the diff of the pull request (section 10). The files are UTF-8, LF and sorted; the same code gives the same bytes.
+
+- **The rules file:** `deedwork-rules.json` in the project folder, one per project. Every rule the assembly declares (id, code, sentence and
+  the project's `texts.*.json` translations, label) and the rules of each command in the assembly. The getting started application's file:
+
+```json
+{
+  "format": 1,
+  "assembly": "GettingStarted",
+  "translations": [],
+  "rules": [
+    {
+      "id": "App.BookRules.Available",
+      "code": "Available",
+      "message": { "source": "Book is already on loan" },
+      "label": null
+    },
+    {
+      "id": "App.BookRules.Exists",
+      "code": "Exists",
+      "message": { "source": "Book not found" },
+      "label": null
+    }
+  ],
+  "commands": [
+    {
+      "type": "App.AddBook",
+      "rules": []
+    },
+    {
+      "type": "App.LendBook",
+      "rules": [
+        "App.BookRules.Available",
+        "App.BookRules.Exists"
+      ]
+    }
+  ]
+}
+```
+
+- **The access file:** `deedwork-scenarios/access.json` in the host's folder (next to the scenario records; the book does not count it as an
+  example, so the record of a test project named `access` would clash with this name, and the runner stops with a clear message). The
+  application's languages (`languages`), the state of the policy (`policy`: `open` no policy or one that lets everyone through, `unknown`
+  the policy does not declare, `declared` it declares), the lines that apply to every operation (`everything`) and the "Who can do it" lines
+  of every command and query in the catalog (`requests`: the type's full name, the kind, the shown name), in every language. It is the
+  `Static` declaration of section 7: no role table is written and no database is opened.
+
+### Keeping them current: one command
+
+```bash
+dotnet build -p:DeedworkSummaryUpdate=true
+```
+
+Run it on the solution or the host: it writes the rules file of every project that has the feature on and the access file of the hosts.
+Then review the diff and commit it with the change. In this command every project is built again once (because a property changed); an
+ordinary build pays nothing. Do not edit the files by hand: the build compares them with the content it would write.
+
+- **The rules file, `DW070`** (error): at the end of the build the file is compared with the expected content; the build stops if it is
+  missing, stale (the message names the first differing rule or command) or not needed (the project has no rules and no commands). Line end
+  differences (CRLF on Windows) do not count. It runs in every configuration. In the IDE it shows only in a full analysis; in a command line
+  build always.
+- **The access file, a tool in the host's build:** access is not known at build time (the policy and the contributions are set up at run
+  time). After the host builds, the tool runs the application up to `Build()` (the static copy's path, section 8: no server starts and no
+  database is opened; code before `Build()` does run), builds the lines in every language and compares them with the file. If the file is
+  missing or different, the build fails, naming the first differing request in full. It runs only in an executable project that references
+  `Deedwork.Core.Web.DevTools`. It is skipped when its inputs (the application, the references copied to its output, `appsettings*.json`,
+  the tool, the file itself) did not change; when they did, it takes about a second.
+- **The access file only in Debug:** in a Release or publish (`dotnet publish`) build it is not checked and not written; the build says so
+  in one line. Why: the tool runs the lines of `Program.cs` before `Build()` with development settings, which should not happen in a release
+  build (the same reason as for the model file). If CI's test build is Debug, the check runs there too.
+
+### Comparing with a base
+
+```bash
+dotnet build -t:DeedworkBook -p:DeedworkBookSince=main
+```
+
+When you run the tool directly (section 8, "One language") the same option is `--since <ref>`. The base is anything git resolves to a
+commit (a branch, a tag, a commit).
+
+- **Both sides come from files:** the base is the summary files and the scenario records as they are in that commit; the current side is
+  the files in the working tree (uncommitted changes included). Which rules files take part is found from the application's modules; the
+  files of unrelated projects in the repository are ignored.
+- **First, the access file is checked:** the current `access.json` is built again in all the application's languages and compared with the
+  file; if it is stale or missing, the copy is not written and the message names the update command. `DW070` makes sure the rules files are
+  current.
+- **Other cases where the copy is not written** (with an error message): the base is not found (in a shallow clone, fetch that commit
+  first), the content root is not in a git repository or git is missing, a file is in the format of a newer Deedwork, the same assembly has
+  two rules files.
+- **Partial adoption:** if the base has no summary files yet, only the examples are compared, from the scenario records, and the section
+  says so. If the base has no access file, access and operations are not compared; if an assembly's rules file is on one side only, that
+  assembly's rules are not compared; a note line says so. A module with commands but no rules file in the repository (it comes from a
+  package, or `DeedworkSummaryFiles` is off for it): its rules are not compared and a note line says so; the rest is compared.
+- **It runs every time:** with `DeedworkBookSince` the target runs even if its inputs did not change (the base may have moved); the next run
+  without a base writes the plain copy again. Without a base the copy is the same as before.
+- **Git is used only in the tool;** the application and the developer page do not touch git.
+
+### Known limits
+
+- The "Who can do it" lines of two requests with the same short name (the same class name in different namespaces) cannot be told apart:
+  both get the same lines.
+- A rule translation that is only in the host's `texts.*.json` does not show in the module's rules file; "What changed" shows the rule's
+  source text in that language.
+- `DW070` shows in the IDE only in a full analysis.
+- The rules of a module with no rules file in the repository are not compared (a note line says so).
+- A generic command does not go into the rules file.

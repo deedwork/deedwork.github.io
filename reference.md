@@ -66,7 +66,7 @@ Deedwork.OpenTelemetry            OpenTelemetry connection (optional package): t
 Deedwork.Caching.Analyzers        inside the Deedwork.Caching package (not a separate package): the cache's analyzers (DW013-DW018, DW060) and the dependency generator; attached automatically to a project that references Deedwork.Caching
 Deedwork.Core.Analyzers           inside the Deedwork.Core package (not a separate package): build-time source generator: finds the command → event link and the events a command expects on rejection (generated table DeedworkTables; the catalog reads it),
                                   query → the records it reads (QueryReads; inference shared with the cache), the FindAsync catcher, members of id types (short form), command → named rule, API endpoints (ApiGenerator),
-                                  multi-language texts (TextsGenerator) and analyzers (DW001-DW069, except the cache's DW013-DW018 and DW060), the table of user flows (UserFlowGenerator)
+                                  multi-language texts (TextsGenerator) and analyzers (DW001-DW070, except the cache's DW013-DW018 and DW060), the table of user flows (UserFlowGenerator)
 Deedwork.Core.Web.DevTools        developer tools (optional): /_deedwork/catalog, /_deedwork/architecture (embedded ELK; the map of user flows is at
                                   ?userflow=), /_deedwork/chain (transaction chain), /_deedwork/book (the application's book); only in development and only from a local address
 Deedwork.DevTools.Abstractions    the contract for add-ons' contributions to the developer tools (ICatalogContributor: table, badge, link, entry; IDevToolsActions: action); references
@@ -205,6 +205,13 @@ and examples verified by tests. The examples come from scenarios (`Deedwork.Core
 writes the book as static files (a folder per language; only when asked, never published). Chapters, scenarios, the record file and the static
 copy: [the application's book](/book).
 
+**What changed** (optional, off by default; `<DeedworkSummaryFiles>true</DeedworkSummaryFiles>`): the static copy is written compared with a
+base (`dotnet build -t:DeedworkBook -p:DeedworkBookSince=main`, in the tool `--since <ref>`); at its top, how the rules, the access, the
+operations and the examples differ, in plain sentences. The base is two committed summary files and the scenario records as they are in
+git: `deedwork-rules.json` per project (DW070 checks that it is current) and `deedwork-scenarios/access.json` in the host (a tool checks it
+in the host's Debug build). One command writes both, `dotnet build -p:DeedworkSummaryUpdate=true`; their diffs are also readable in the pull
+request: [The book, 11. What changed](/book#11-what-changed).
+
 ### The model file (optional, for AI coding tools)
 
 After the build, the framework writes the application's catalog to a file: the AI tool (Claude Code, Cursor …) reads what is in the project (commands, queries, events, modules, add-ons' contributions) while the application
@@ -244,7 +251,7 @@ a few milliseconds; while the file is rewritten, a few seconds (the application 
 ### Analyzers and generators
 
 `Deedwork.Core.Analyzers` collects "which events does this command produce" and "which commands does this subscriber run" at build time; the same
-analyzers catch `FindAsync` lookups ([Messaging: a record that is not found](/messaging#a-record-that-is-not-found-without-developer-work)) and perform the build-time checks (DW001-DW069, except the cache's DW013-DW018 and DW060).
+analyzers catch `FindAsync` lookups ([Messaging: a record that is not found](/messaging#a-record-that-is-not-found-without-developer-work)) and perform the build-time checks (DW001-DW070, except the cache's DW013-DW018 and DW060).
 
 #### Where the generated information is kept
 
@@ -268,7 +275,7 @@ the build does not add it a second time; you can delete it. To turn them off in 
 </PropertyGroup>
 ```
 
-In a project where you turn this off, the catalog says "not scanned", `FindAsync` is not caught, and the build-time checks (DW001-DW069) do not run. For this reason a
+In a project where you turn this off, the catalog says "not scanned", `FindAsync` is not caught, and the build-time checks (DW001-DW070) do not run. For this reason a
 hosted application whose handler, request, or database context is in such an assembly does not start (`CoreStartupException`, with the name of the assembly and
 what to look at; the messaging package also checks the assemblies of events, subscribers, and notices and reports through its own startup exception, and the caching package checks those of handlers and personalizers).
 Operating rule: a check done at build time is not repeated at startup; the only fallback at startup is this "built with the analyzers" marker
@@ -629,7 +636,7 @@ You can write them through the change tracker without a scope (`Add`, `Update`, 
 
 ### Build-time checks (analyzer, `Deedwork.Core.Analyzers`)
 
-DW001-DW004, DW006, DW009-DW011, DW019-DW031, DW033-DW037, DW039, DW040, DW042-DW047, DW049, DW050, DW052-DW059, DW061, DW062, DW066, and DW068 are errors; DW005, DW012, DW032, DW038, DW041, DW048, DW051, DW064, DW065, and DW067 are warnings;
+DW001-DW004, DW006, DW009-DW011, DW019-DW031, DW033-DW037, DW039, DW040, DW042-DW047, DW049, DW050, DW052-DW059, DW061, DW062, DW066, DW068, and DW070 are errors; DW005, DW012, DW032, DW038, DW041, DW048, DW051, DW064, DW065, and DW067 are warnings;
 DW007 and DW069 are information; DW008 and DW063 are warnings that are off by default (to turn them on, see below). The cache rules (DW013-DW018, DW060) are in the caching package's own analyzer ([Caching: analyzer and startup check](/caching#analyzer-and-startup-check)). The four generators that write the tables (command → event, query → records it reads, API endpoints, cache
 dependencies) run only at build time, not while typing in the IDE: they depend on the whole build, and they would run from scratch on every edit (the cost grows
 with the number of features; a test checks that they do not run in the IDE). What they produce is read only at runtime; code does not refer to it.
@@ -703,6 +710,7 @@ naming (`Id`, `{Type}Id`); if the key cannot be found statically, the analyzer s
 | `DW067` | Warning. In an assembly with chapters, a request without a display name (`[Page]`, `[Label]`, `[Task]` or a single `[Action]`) or an event without `[Label]`: the book would tell it by its code name. An assembly without chapters is not looked at. |
 | `DW068` | The record's title (`[Title]`) is in the wrong place: more than one `[Title]` in a record (a detail result or a list row); `[Title]` on an id, `[Hidden]`, `[Secret]` or list field. Not repeated at startup: if silenced, the model takes the first `[Title]` (only a display defect) ([Screens standard, 8. Definition checks](/ui-standard#8-definition-checks-at-build-time-the-rest-at-startup)). |
 | `DW069` | Information. A detail result of a query with `[Page]`, or a list row carrying an id field, has no `[Title]`, its first readable field's name ends in `Number`, `No`, `Code` or `Kod`, and the record has another readable text field: the page heading is probably a code. Fix: put `[Title]` on the readable field that names the record (for example `[Title] string FullName`); when the code is the record's name (for example an order's number), `[Title]` goes on that field. |
+| `DW070` | The book's rules file (`deedwork-rules.json`, in the project folder) is missing, stale or not needed. Only in a project with `<DeedworkSummaryFiles>true</DeedworkSummaryFiles>` (test and framework projects are exempt): the file holds the rules the assembly declares (code, sentence, label, the `texts.*.json` translations) and the rules of each command, and it is compared with the expected content at the end of the build (line end differences do not count); the message names the first differing rule or command. Fix: `dotnet build -p:DeedworkSummaryUpdate=true` (a project or the solution) writes the file; review the diff and commit it. In the IDE it shows only in a full analysis ([The book, 11. What changed](/book#11-what-changed)). |
 | `DWS001` | Suppressor (not a warning): the "unused parameter" (IDE0060) for the event's `Apply`/`Create` parameter is removed: the framework uses the parameter (it loads from the id in the event, protects the record's version; `order` in `Apply(KitOrder order, KitLine line)`). Only on the explicit `Apply`/`Create` of `IEvent` types; everywhere else the rule works |
 
 For a test type that breaks a rule on purpose, or a read that a rule does not rely on (DW005), suppress the warning with a narrow `#pragma warning disable DW00x` and write the reason next to it.

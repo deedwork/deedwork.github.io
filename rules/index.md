@@ -77,6 +77,7 @@ The help link the compiler shows next to a code opens its page here. The `deedwo
 | [DW067](/rules/DW067) | Warning | A request or event in the book has no display name |
 | [DW068](/rules/DW068) | Error | \[Title\] is misplaced |
 | [DW069](/rules/DW069) | Info | The record's title looks like a code |
+| [DW070](/rules/DW070) | Error | The book's rules file (deedwork-rules.json) is not current |
 
 ## Other codes
 

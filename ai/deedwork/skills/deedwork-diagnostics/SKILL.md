@@ -1,6 +1,6 @@
 ---
 name: "deedwork-diagnostics"
-description: "Use when the build reports a Deedwork diagnostic (DW001-DW069) or the app stops with a Deedwork startup error. For each: what it wants, the right fix, and the wrong fix (usually suppressing it). Startup errors: CoreStartupException, ScreenModelException, MessagingStartupException, SchemaNotReadyException. Covers the core analyzers and the caching analyzers."
+description: "Use when the build reports a Deedwork diagnostic (DW001-DW070) or the app stops with a Deedwork startup error. For each: what it wants, the right fix, and the wrong fix (usually suppressing it). Startup errors: CoreStartupException, ScreenModelException, MessagingStartupException, SchemaNotReadyException. Covers the core analyzers and the caching analyzers."
 when_to_use: "Any error or warning whose id starts with DW, or a startup exception from the framework."
 metadata:
   author: "Deedwork"
@@ -98,6 +98,7 @@ only what the build cannot see (DI registrations, the EF model, settings).
 | `DW067` | Warning | In an assembly with chapters every request handled there and every event declared there has a display name, so the book does not show code names (`EnrolMember`, `AppliedToCourse`): a request by `[Page]`, `[Label]`, `[Task]` or a single `[Action]`, an event by `[Label]` (translated in `texts.{language}.json` like any label). An assembly without chapters is not looked at | Add `[Label("…")]` with a name a non-developer reads, and its translations | Suppressing it, or use the type name as the label |
 | `DW068` | Error | The record's title (`[Title]`) is in a valid place: at most one per detail result or list row, and not on an id, `[Hidden]`, `[Secret]` or list field | Keep one `[Title]`, on the readable field that names the record (a full name, a title) | Suppressing it (the model then takes the first `[Title]`, wherever it is) |
 | `DW069` | Info | A `[Page]` detail result or a list row with an id has no `[Title]`, its first readable field's name ends in `Number`, `No`, `Code` or `Kod`, and another text field exists: the page heading probably shows a code instead of a name | Add a readable title field marked `[Title]` (for example `[Title] string FullName`), or put `[Title]` on the code itself when the code is the record's name (an order number) | Reorder the fields only to hide it |
+| `DW070` | Error | With `<DeedworkSummaryFiles>true</DeedworkSummaryFiles>`, the project's `deedwork-rules.json` (the book's rules file: the rules the assembly declares with code, sentence, label and translations, and each command's rules) equals what the build expects; the message says whether it is missing, stale (naming the first differing rule or command) or not needed. Test and framework projects are exempt | Run `dotnet build -p:DeedworkSummaryUpdate=true` (the project or the solution), review the diff of the file and commit it with the change | Suppressing it, or editing the file by hand |
 
 ## Other codes
 
@@ -123,4 +124,4 @@ The message says what to do; do the fix it names.
 ## Read more
 
 - [Per code: the compiler's title, an example and the pages that document it](rules.md)
-- [Anatomy of a slice](https://deedwork.github.io/reference#anatomy-of-a-slice): the "Build-time checks" table (DW001-DW059 and DW061-DW069 in detail)
+- [Anatomy of a slice](https://deedwork.github.io/reference#anatomy-of-a-slice): the "Build-time checks" table (DW001-DW059 and DW061-DW070 in detail)

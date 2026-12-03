@@ -1,7 +1,7 @@
 ---
 name: "deedwork-testing"
 description: "Use when writing tests for a Deedwork app: rules, end-to-end through the gate, follow-up work, messaging, screens and scenarios. Covers pure rule tests, end-to-end tests through the gate with TestApp (generic over the module's DbContext; temporary SQLite or PostgreSQL database), follow-up work and batches (RunFollowUps, RunBatches), messaging (RunMessagingUntilIdle), time (FakeTimeProvider), users (TestUsers), the hidden-action contract, screen model and schema checks, web and browser tests, scenarios (the book's verified examples: Scenarios, ReceiveScenarios, ScenarioTests, the record file, DW064-DW066). xUnit v3 conventions of this framework included."
-when_to_use: "A new feature needs tests, a test is flaky or waits with Task.Delay, a test must run on PostgreSQL, a screen/API test is needed, or DW064/DW065/DW066 asks for a scenario."
+when_to_use: "A new feature needs tests, a test is flaky or waits with Task.Delay, a test must run on PostgreSQL, a screen/API test is needed, DW064/DW065/DW066 asks for a scenario, or a change request needs review (the scenario record and the book summary files)."
 metadata:
   author: "Deedwork"
   tags: "testing, xunit, scenarios, postgresql, deedwork"
@@ -171,6 +171,14 @@ public sealed class LibraryScenarios : Scenarios
   `DW066` (inconsistent declaration). Close a `DW065` by writing the scenario. A rule whose example is on another command:
   `[assembly: ScenarioWaiver(typeof(Command), typeof(RuleClass), nameof(RuleClass.Rule), exampleOn: typeof(Other))]`.
   `[assembly: NoScenarioCoverage("reason")]` waives the whole test project: not for a module's test project.
+- **Book summary files** (when the project has `<DeedworkSummaryFiles>true</DeedworkSummaryFiles>`): `deedwork-rules.json` in each project
+  with rules or commands (checked by `DW070`) and `deedwork-scenarios/access.json` in the host (checked by the host's Debug build). After
+  changing a rule, its sentence, its code or the access policy, run `dotnet build -p:DeedworkSummaryUpdate=true` and commit the files with
+  the change; never edit them by hand.
+- **Reviewing a change request:** besides the code, read the diff of the scenario record and the diff of `deedwork-rules.json` and
+  `access.json`. A reworded or removed rule, a removed example, or a changed "Who can do it" line that the request did not ask for is the
+  first thing to question. `dotnet build -t:DeedworkBook -p:DeedworkBookSince=main` writes the book with a "What changed since main"
+  section that says the same in plain sentences.
 
 ## Don't
 
@@ -187,4 +195,4 @@ public sealed class LibraryScenarios : Scenarios
 
 - [Getting started](https://deedwork.github.io/getting-started) (which test package to use: `Deedwork.Core.Testing`, `Deedwork.Messaging.Testing`)
 - Common mistakes, the "In tests" parts: [follow-up work](https://deedwork.github.io/best-practices#in-tests), [caching](https://deedwork.github.io/best-practices#in-tests-1), [authorization](https://deedwork.github.io/best-practices#in-tests-2)
-- [The application's book](https://deedwork.github.io/book) (scenarios, subscriber scenarios, the record file, the coverage check and its waivers)
+- [The application's book](https://deedwork.github.io/book) (scenarios, subscriber scenarios, the record file, the coverage check and its waivers); [What changed](https://deedwork.github.io/book#11-what-changed) (the summary files and comparing with a base)

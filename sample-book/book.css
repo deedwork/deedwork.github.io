@@ -130,6 +130,27 @@ ul.rules .on{color:var(--command-text);font-size:13px;white-space:nowrap;text-de
 .digest dd a,.digest dd small a{color:var(--command-text)}
 .digest dd small{font-weight:400}
 .digest .gap dd a{color:var(--warn)}
+/* K13d (user decisions 2026-11-28/29, with the mockup): the static copy's "what changed since <ref>", under the intro and above the summary; access and
+   removed examples in the warning colour; the tag on a changed column's listing. Text no smaller than 13px (the screen standard). */
+.changes{border:1px solid var(--line);border-left:4px solid var(--warn);border-radius:8px;background:var(--panel);padding:8px 14px 10px;margin-top:12px;max-width:90ch;overflow-wrap:anywhere}
+.changes h2{margin:0;font-size:15px}
+.changes .base{margin:2px 0 6px;font-size:13px;color:var(--muted-foreground)}
+.changes .tally{margin:0 0 8px;font-size:13px}
+.changes .tally b{color:var(--warn)}
+.changes h3{margin:10px 0 4px;font-size:13px;text-transform:uppercase;letter-spacing:.03em;color:var(--muted-foreground)}
+.changes h3.flag{color:var(--warn)}
+.changes ul{margin:0;padding-left:18px}
+.changes li{margin:3px 0;font-size:14px}
+.changes .where{color:var(--muted-foreground);font-size:13px}
+.changes del{color:var(--no);text-decoration-thickness:1px}
+.changes ins{text-decoration:none;font-weight:600}
+.changes code{font-size:13px}
+.changes .note{font-size:13px;color:var(--muted-foreground);margin:2px 0 0}
+.changes .flagged{background:var(--warn-bg);border-radius:4px;padding:3px 6px;list-style-position:inside;margin-left:-18px}
+.changes .foot{margin:10px 0 0;font-size:13px;color:var(--muted-foreground)}
+.changes a{color:var(--command-text)}
+.changes.quiet{border-left-color:var(--line)}
+.changed-tag{display:inline-block;font-size:13px;font-weight:600;color:var(--warn);border:1px solid var(--warn);border-radius:4px;padding:0 5px;margin-right:6px}
 .absent{color:var(--muted-foreground);font-size:13px;border:1px dashed var(--line);border-radius:4px;padding:0 6px;display:inline-block;background:var(--card)}
 .dump .lack{margin:4px 0 0}
 .dump p.back{margin:6px 0 0;font-size:13px}

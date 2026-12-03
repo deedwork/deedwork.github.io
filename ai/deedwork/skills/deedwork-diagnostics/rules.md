@@ -418,6 +418,12 @@ example (wrong → right) where one line can show the rule, and the pages that d
 - Example: `record MemberDetails(string MemberNo, string FullName)` → `record MemberDetails(string MemberNo, [Title] string FullName)`
 - Docs: [At build time (information)](https://deedwork.github.io/ui-standard#at-build-time-information-the-build-does-not-break)
 
+## DW070
+
+- Title: The book's rules file (deedwork-rules.json) is not current
+- Example: a rule's sentence changed, `deedwork-rules.json` still has the old one → `dotnet build -p:DeedworkSummaryUpdate=true`, then commit the updated file
+- Docs: [11. What changed](https://deedwork.github.io/book#11-what-changed)
+
 ## DWS001
 
 - Title: Unused parameter hint hidden on an event's Apply/Create
