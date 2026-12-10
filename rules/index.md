@@ -1,6 +1,6 @@
 # Deedwork rules
 
-Every code the Deedwork analyzers, the suppressor and the experimental APIs report, with its default severity. Each page says what the rule wants, shows an example, and gives the right fix and the wrong one.
+Every code the Deedwork analyzers and the experimental APIs report, with its default severity. Each page says what the rule wants, shows an example, and gives the right fix and the wrong one.
 
 The help link the compiler shows next to a code opens its page here. The `deedwork-diagnostics` skill carries the same table for coding agents ([Build with AI agents](/ai)).
 
@@ -99,3 +99,11 @@ The help link the compiler shows next to a code opens its page here. The `deedwo
 |---|---|---|
 | [DWEXP001](/rules/DWEXP001) | Experimental API | Remote messaging is experimental |
 | [DWEXP002](/rules/DWEXP002) | Experimental API | User flows are experimental |
+
+## Removed codes
+
+Codes earlier versions reported; their pages stay for those versions' help links.
+
+| Code | Removed in | Title |
+|---|---|---|
+| [DWS001](/rules/DWS001) | 0.100.0 | Unused parameter hint hidden on an event's Apply/Create |
