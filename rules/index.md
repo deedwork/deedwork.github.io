@@ -78,6 +78,20 @@ The help link the compiler shows next to a code opens its page here. The `deedwo
 | [DW068](/rules/DW068) | Error | \[Title\] is misplaced |
 | [DW069](/rules/DW069) | Info | The record's title looks like a code |
 | [DW070](/rules/DW070) | Error | The book's rules file (deedwork-rules.json) is not current |
+| [DW071](/rules/DW071) | Error | The event's effect method does not implement an effect interface |
+| [DW072](/rules/DW072) | Error | The event declares more than one ICreates or more than one IChanges |
+| [DW073](/rules/DW073) | Error | The effect interface's type argument is not a record or a part |
+| [DW074](/rules/DW074) | Error | The event does not declare its effect |
+| [DW075](/rules/DW075) | Error | The event carries a record's or a part's object |
+| [DW076](/rules/DW076) | Error | Apply creates a new root record |
+| [DW077](/rules/DW077) | Error | Apply changes the content of a document record |
+| [DW078](/rules/DW078) | Error | The owner of a member record is not a root record with an id key |
+| [DW079](/rules/DW079) | Error | A member record needs a single non-nullable field for its owner's id |
+| [DW080](/rules/DW080) | Error | \[MemberOf\] on a part |
+| [DW081](/rules/DW081) | Error | A member record declares more than one owner |
+| [DW082](/rules/DW082) | Error | The event does not carry the id of a member's owner |
+| [DW083](/rules/DW083) | Error | The membership chain is deeper than two levels |
+| [DW084](/rules/DW084) | Error | Apply changes a member's owner |
 
 ## Other codes
 
@@ -85,4 +99,3 @@ The help link the compiler shows next to a code opens its page here. The `deedwo
 |---|---|---|
 | [DWEXP001](/rules/DWEXP001) | Experimental API | Remote messaging is experimental |
 | [DWEXP002](/rules/DWEXP002) | Experimental API | User flows are experimental |
-| [DWS001](/rules/DWS001) | Suppressor | Unused parameter hint hidden on an event's Apply/Create |

@@ -31,7 +31,7 @@ itself again while work remains and writes a "done" event at the end:
 [Action("Retire", On = "shelf", When = "Retired == false", Confirm = "Every book on the shelf will be withdrawn.")]
 public record RetireShelf([Label("Shelf")] ShelfId ShelfId) : ICommand;
 
-public record ShelfRetired(ShelfId ShelfId, DateTimeOffset At) : IEvent
+public record ShelfRetired(ShelfId ShelfId, DateTimeOffset At) : IChanges<Shelf>
 {
     public void Apply(Shelf shelf) => shelf.RetiredAt = At;
 }
@@ -40,13 +40,13 @@ public record ShelfRetired(ShelfId ShelfId, DateTimeOffset At) : IEvent
 [SystemOnly]
 public record WithdrawShelfWork(ShelfId ShelfId, DateTimeOffset At) : ICommand;
 
-public record BookWithdrawn(BookId BookId, ShelfId ShelfId, DateTimeOffset At) : IEvent
+public record BookWithdrawn(BookId BookId, ShelfId ShelfId, DateTimeOffset At) : IChanges<Book>
 {
     public void Apply(Book book) => book.WithdrawnAt = At;
 }
 
 /// <summary>"Done" event: changes no record, records when the work finished.</summary>
-public record ShelfCleared(ShelfId ShelfId) : IEvent;
+public record ShelfCleared(ShelfId ShelfId) : IChangesNothing;
 
 public static class RetireShelfRule
 {

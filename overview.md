@@ -16,7 +16,7 @@ dotnet add package Deedwork.Core.Sqlite
 dotnet add package Microsoft.EntityFrameworkCore.Sqlite
 ```
 
-A first application step by step: [Getting started](/getting-started).
+A first application step by step: [Getting started](/getting-started); then what goes where: [Code layout](/code-layout).
 
 ## Packages
 
@@ -74,7 +74,7 @@ boundary: any assembly with an allowed name can call them, and they can change b
 - [Build with AI agents](/ai): the Claude Code plugin, the project instructions, reviewing the agent's work, and the skills for other tools
 - [Rules](https://deedwork.github.io/rules/): a page for every build-time check; [The application's book](/book) and
   [the sample application's book](/sample-book/en/)
-- [Getting started](/getting-started), [Database providers](/providers), [Common mistakes and good practices](/best-practices)
+- [Getting started](/getting-started), [Code layout](/code-layout), [Database providers](/providers), [Common mistakes and good practices](/best-practices)
 - [Screens](/ui-standard), [Messaging](/messaging), [Caching](/caching), [Read trail](/read-trail),
   [External data sources](/external-sources), [Telemetry](/telemetry)
 - [Changelog](/changelog), [Security](/SECURITY), [License](/license)

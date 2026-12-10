@@ -3,6 +3,149 @@
 Release notes for the framework, newest first. Each release has: **Changed** (visible to consumers; breaking changes are marked), **New**, **Fixed**,
 **Schema** (changes to the framework's tables that need a migration, and a data step where needed), **Internal**. All packages are released with a single version.
 
+- **v0.100.0 — events declare their effect in their type; part, member and document record markers; the code layout page (released):**
+  - **Changed (breaking, broad; an event's effect through interfaces):** every concrete event says in its type what it does to records:
+    `ICreates<T>` (the framework calls `Create()` once and adds the new record it returns), `IChanges<T1>`, `IChanges<T1,T2>` or
+    `IChanges<T1,T2,T3>` (the framework loads the records by the ids the event carries and calls `Apply` once) or `IChangesNothing` (the
+    event is only written to the event log). An event that both creates and changes carries both
+    (`ItemAdded : ICreates<CartLine>, IChanges<Cart, Product>`); a part shows in the list too (`IChanges<KitOrder, KitLine>`). `Apply` is now
+    an instance method of the interface, not `static`; the framework no longer looks the effect method up by name and calls it directly
+    through a caller built once per event type (allocation per event is unchanged). Only an abstract base event implements `IEvent`
+    directly. There is no transition period and every event declaration changes; the code fix does it for you (see "Upgrading" below). New
+    build errors: **DW071** (a public method in the shape of an effect, that is taking only records or parts or returning a record without
+    parameters, does not implement an effect interface, so the framework never calls it), **DW072** (more than one `ICreates` or more than
+    one `IChanges`), **DW073** (the interface's type argument is not a record or a part: a string, a collection, a system type,
+    `[Keyless]`), **DW074** (a concrete event does not declare its effect, or `IChangesNothing` is combined with an effect interface). Error
+    texts and the event catalog name the interfaces; cache eviction reads an event's effect from the interfaces too.
+  - **Upgrading (in order, when an application moves from 0.99.1 to 0.100.0):**
+    1. Upgrade every Deedwork package to 0.100.0.
+    2. Convert the events: `dotnet format analyzers <solution> --diagnostics DW071 DW074 --severity error` (also one click in the IDE). It
+       declares the effect with an interface, removes `static`, and adds `IChangesNothing` to an event without an effect.
+    3. Turn code that calls a static `Apply` through the class name (`PaymentReleased.Apply(p)`) into a call on an event instance.
+    4. Fix an `Apply` that takes more than three records or parts (DW071, "at most three") by splitting the event.
+    5. On an event with a public helper method in the shape of an effect (taking only records or parts; DW071), make the helper non-public.
+    6. Put `[Part]` on a part defined only through fluent configuration (not needed with an EF attribute or `[PartKey]`); for a part from
+       another assembly, put `[Parts(typeof(T))]` on the context class.
+    7. Write `ValueGeneratedOnAdd()` on a part key whose value you want the database to generate.
+    8. Give an event that carries a record or a part in a field a small data type (DW075).
+    9. Move code that builds a new root record inside `Apply` into `Create()` of a separate event (DW076).
+    10. Rebuild every module with the new analyzers, including shared assemblies that only hold events: an event assembly built with the
+        old rules or without the analyzers (`DeedworkAnalyzers=false`) now stops startup.
+    11. A loop that produces events over an `Enumerable.Range` whose count comes from the command's input now raises DW012 (the same rule
+        as `for`): take the count from a command field with `[Max(n)]` (`Enumerable.Range(0, cmd.Count)`), or split the command.
+  - **Changed (breaking, narrow; `Apply` takes at most three):** `Apply` takes at most three records or parts (there was no limit before);
+    more raises DW071 ("at most three") and the event is split. This form has no code fix.
+  - **Changed (breaking, narrow; the part marker):** a part is now recognised in one of these ways: `[Part]` (on a class or a `struct`),
+    EF's `[Owned]` or `[ComplexType]` attribute, a type with a `[PartKey]` member, or the context class's `[Parts(typeof(T))]` list. An
+    application that defines a part only through fluent configuration gets a startup error asking to mark the type `[Part]`; startup also
+    stops if a type marked `[Part]` or `[Parts]` is mapped as a root record in the EF model (while the model is built, once per type). The
+    gain: for a fluently configured part, an event whose `Create` returns a part or whose `Apply` takes a part on its own (DW009) is now
+    caught at build time instead of at startup.
+  - **Changed (breaking, narrow; the value of a part key):** the application now gives the value of a part key written in the class (in a
+    separate table, a `long` or `Guid` key chosen by EF's naming convention counted as generated by the database; when the application gave
+    the value, adding a row to an existing document record failed with a false conflict that retrying did not fix). Explicit configuration
+    (`ValueGeneratedOnAdd()`) and the `[DatabaseGenerated]` attribute are kept; EF's hidden (shadow) key and the owner's key are not touched.
+    The setting is applied by an EF convention while the model is built, so PostgreSQL sets no identity column for such a key. An
+    application that relied on the database generating the key without saying so must write `ValueGeneratedOnAdd()`; otherwise two rows
+    collide on the same empty key. If the database generated such a key before (an identity column on PostgreSQL), the model's migration
+    changes: either write `ValueGeneratedOnAdd()` (no migration needed) or add a new migration.
+  - **Changed (breaking, narrow; an event cannot carry a record's object):** new error **DW075**: the type of an event's field cannot be a
+    record or a part, or a collection of them (array, `List<T>`, `IReadOnlyList<T>`, `IEnumerable<T>`; `Nullable` is unwrapped). Why: when
+    the event and the record shared one object, the event log stored the object as it was after the effects ran (a later event in the same
+    command set a line's quantity to 9, and the first event showed 9 instead of 2 in the log). The remedy is a small data type for the event.
+  - **Changed (breaking, narrow; a new root record only from `Create`):** new error **DW076**: a `new` of a root record type in the body of
+    `Apply` (lambdas inside included). A new root record comes only from `Create()` of `ICreates<T>`; `Apply` does not create a new root
+    record. What was rejected at run time now stops the build; the run-time "does not exist" text says the same sentence and the remedy.
+  - **Changed (breaking, narrow; assemblies built with old rules):** the generated table records the rules version. The startup check now
+    also checks the assemblies of the registered commands' events (a shared assembly that only holds events included): an assembly built
+    without the analyzers stops startup with the existing text, one built with an old rules version (0.99.1 or earlier) with "rebuild it with
+    the new version"; the messaging package's startup check does the same. Without a host, the last safeguard is at run time: a concrete
+    event without an effect interface stops with an error giving the same remedy when it is first used (once per event type), instead of
+    being recorded silently without changing its record.
+  - **Changed (breaking, narrow; DW012 and `Enumerable.Range`):** an `Enumerable.Range` whose count comes from the command's input (an
+    expression inside the argument included, such as `cmd.N + 1`) now counts as input; a loop that produces events over it with `foreach`,
+    `Select` or `SelectMany` raises DW012 (it raised no warning before). DW012 is a warning; it breaks a build that treats warnings as errors.
+  - **Changed (the version rises only on a real difference):** a part list rebuilt without changes no longer raises the record's version:
+    a deleted + added pair with the same values and a "modified" part whose values stayed the same are dropped; saving and record-level
+    authorization see the same result. So a concurrent command that read the same draft (for example, issuing the invoice) no longer
+    conflicts for nothing. In a list stored as JSON a change of order alone is a change (version +1); in a separate table the order is not
+    stored, so it is not. The "the record you read did not change in between" guarantee stays as it was.
+  - **Changed (DW008 accepts a mapping `Select`):** DW008 (off by default) accepts a `Select` that maps the event's list field by field:
+    `x.Lines = Lines.Select(l => new T { … }).ToList()` and the `[.. Lines.Select(…)]` form; the lambda is only an object initializer and
+    each value is a member of the lambda's parameter or a constant. `Where`, calculations, conditions and method calls still raise DW008.
+  - **Changed (DW012 and `[Max(n)]`):** a `for` loop bounded by a command count field with `[Max(n)]` and `Enumerable.Range(A, cmd.P)` count
+    as at most `n` rounds; if the total with the other events written explicitly in the same method stays within the limit, DW012 stays
+    silent. The warning for `foreach` and `Select` over an input list is unchanged.
+  - **Changed (events in reverse order):** when a decision changes a record with an event that comes before the event that creates it, the
+    error now says so plainly: "the event that creates it comes after this event; emit the events in the order things happen". Nothing is
+    written; the successful path does no extra work. The documentation's "must exist at the end of the transaction" now matches the code:
+    the record must exist as soon as the event is applied.
+  - **Changed (checks removed):** the unused-parameter suppressor DWS001 is gone (IDE0060 does not fire on an interface implementation).
+    DW028's "more than one `Apply` or `Create`" clause moved to DW072, and its "`Create` with parameters or without a returned object"
+    clause to the compiler's own error; its `[OutsideEvents]` clauses read the interface's type arguments. An event whose `Apply` takes a
+    value-type part (`struct`) is stopped by the compiler instead of at startup (the interface's `class` constraint).
+  - **Changed (sample event names):** an event's name starts with its root record: three events of the framework's test application were
+    renamed (`KitLineAdded` → `KitOrderLineAdded`, `KitLineQuantityChanged` → `KitOrderLineQuantityChanged`, `KitLineRemoved` →
+    `KitOrderLineRemoved`); the Reference's examples show `KitOrderLineQuantityChanged` and `KitOrderLineRemoved`. Command names did not
+    change.
+  - **Changed (EF Core dependency):** the `Deedwork.Core` package depends on `Microsoft.EntityFrameworkCore` and
+    `Microsoft.EntityFrameworkCore.Relational` with the range `[10.0.16, 11.0)`: the core uses EF's internal API, and the range is not opened
+    before EF Core 11 has been tried.
+  - **Changed (dependencies, security):** the .NET packages (EF Core, Microsoft.Extensions.*, the ASP.NET Core packages, the `dotnet-ef`
+    tool) 10.0.15 → 10.0.16 and SDK 10.0.405: 10.0.16 fixes the denial-of-service vulnerability in ASP.NET Core (CVE-2026-136581, moderate).
+    An application using the framework's packages gets at least 10.0.16 of these packages; run the application on the ASP.NET Core runtime
+    10.0.16 or later. The Auth.Web sample pulls JwtBearer's indirect dependency `Microsoft.Bcl.Cryptography` up to 10.0.16 with a direct
+    reference (CVE-2026-128145, high; the framework's packages do not depend on it).
+  - **Changed (`Deedwork.Core.Testing`, the "the database generates no value" check):** `StoreGenerated.In` no longer lists the provider's
+    identity setting separately (it does not look at the setting's name); a provider puts that setting only on a property marked "generated
+    on add", and that mark is already a finding. `StoreGenerated.ColumnDefaults` now also finds a PostgreSQL identity column
+    (`table.column = identity`) and a SQLite AUTOINCREMENT table (`table = AUTOINCREMENT`); it recognizes the provider through the provider's
+    own API.
+  - **New (document record):** `[Document]` makes a record a document record: its content does not change once created. New error
+    **DW077**: `Apply` cannot write a field without `[DocumentState]` of a document record (or of its part, or of its member): assignment,
+    compound assignment, `++`, an indexer, `Add`, `Remove` or `Clear` on a part list; a `[DocumentState]` field (such as the payment
+    status) and `Create` are free. A correction is a new document record. A build that does not use `[Document]` does not pay for this
+    check. Limit: with DW008 off, an assignment inside a helper method that `Apply` calls is not seen.
+  - **New (member record):** `[MemberOf<TOwner>]` makes a record with its own id a member of a root record (for example a cart line:
+    `[MemberOf<Cart>]`). The owner is found from the member's single field of the owner's id type; with two such fields the marker names it
+    (`[MemberOf<Cart>(nameof(CartId))]`). The owner's version rises once per command on save when a member is added, really changed or
+    deleted (along the chain over two levels; also when the member's part changes); the owner is found among the records loaded by the
+    event's ids. **Behaviour changes for those who mark:** a command that changes a member conflicts with a command that read the
+    owner; commands that change members of the same owner at the same time wait for or conflict with each other (on PostgreSQL, under real
+    parallelism one conflicts); an event that affects a member also evicts the owner's cached results; record-level authorization sees the
+    owner as "modified". Only a command that changes a member pays: one `UPDATE` of the owner, and one read of the owner if the slice did not
+    load it. Build errors: **DW078** (the owner is not a
+    root record with an id key), **DW079** (no single non-nullable field for the owner's id), **DW080** (the marker is on a part),
+    **DW081** (more than one owner), **DW082** (an event that creates or changes the member does not carry the id of every owner in the
+    membership chain; a derived type carries its base's membership), **DW083** (the chain is deeper than two levels), **DW084** (`Apply`
+    writes the member's owner id: a member cannot change owner). Startup stops if the marked type or its owner is not mapped as a record in
+    the EF model, or the owner id field is not in the model. At run time: a member tied to an owner the event does not carry ("nothing was
+    written"), a member written outside events whose owner is not loaded, and a new member added to a document record that already exists
+    are errors. The Showcase sample's cart line is marked.
+  - **New (the context's part list):** `[Parts(typeof(T))]` goes on the context class and lists part types that come from another assembly
+    and cannot take an attribute (for example a money type in a shared library).
+  - **New (code fix):** a fix for DW071 and DW074, in the IDE and with `dotnet format`: it writes the interface into the event's base list
+    (in place of `IEvent`), removes `static` and leaves the body alone; nested and partial types included. It is not a separate package; it
+    ships inside the `Deedwork.Core` package. On an event with a public method that looks like an effect but whose record cannot be proven,
+    `IChangesNothing` is not offered (so that no effect is lost silently).
+  - **New (documentation):** a new page, [Code layout](/code-layout): what goes where when you write an operation (the
+    per-command event limit and its setting, input checks versus named rules, "create if missing, change if present", `[Max(n)]`, several
+    events versus related records, a "part, member or independent record" table, a draft-to-document-record example, the two meanings of
+    "Rule", updating the rule and scenario records). The Reference covers these and the value of a part key, member and document records
+    and the reason for DW075; the draft example is the compiled code, verbatim. The Getting started sample prints, after each command, the
+    last event in the event log and the record's latest state (fields and version), and adds a `GetBook` query; the page shows a five-step
+    flow and a table of concepts (including how `[Creates]` differs from `ICreates<T>`). The IDE descriptions (`IEvent`, the effect
+    interfaces, `Decision.Emit`) explain an event's effect.
+  - **Fixed (a part's own key):** the own `Guid Id` field of a part without an EF attribute (fluently configured or with `[PartKey]`)
+    wrongly got DW001 (in five storage forms); a type with `[PartKey]` and a type marked `[Part]` now count as parts.
+  - **Internal:** the maintainability index and inheritance depth rules (CA1505, CA1501) are on at build time for the framework's source
+    and the samples (no findings); every line of the complexity and coupling baseline has a reason (hot path lines name their budget
+    test, the rest is debt that can be split), and a test checks that they match one to one. Six more hot lines have allocation budget
+    tests (the inbox, rejection and operator participants, incoming notices, the HTTP incoming message endpoint, the API group's filter,
+    a flow's form submit). Measuring found two defects, both fixed: in an application with messaging on, the operator participant
+    allocated 112 bytes and the rejection participant 24 bytes on every command; both are now 0. The loop that applies events stays inside
+    the pipeline so that it does not allocate a second state machine per command. A script reports the maintainability index of Razor
+    screens (it does not stop the build). The package validation baseline is 0.99.1.
 - **v0.99.1 — "what changed" in the book, the developer tools' book, the public site and the Claude Code plugin (released):**
   - **Fixed (setup):** the plugin's setup is given everywhere as two commands: first `claude plugin marketplace add deedwork/deedwork.github.io`,
     then `claude plugin install deedwork@deedwork` (the home page's questions gave only the second one, which fails on its own). The home page's

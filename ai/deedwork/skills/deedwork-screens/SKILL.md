@@ -83,7 +83,7 @@ public record RenameBook(
     [Label("Book")] BookId BookId,
     [Label("Title"), MaxLength(200)] string Title) : ICommand;
 
-public record BookRenamed(BookId BookId, string Title) : IEvent
+public record BookRenamed(BookId BookId, string Title) : IChanges<Book>
 {
     public void Apply(Book book) => book.Title = Title;
 }

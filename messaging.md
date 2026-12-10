@@ -102,7 +102,7 @@ does not start; in a setup without a host the inbox handler is not set up (never
 ```csharp
 /// <summary>The request going to the collection; the duplicate-protection key is this event's message id.</summary>
 [Published("PaymentRequested", Subject = nameof(PaymentId))]
-public record PaymentRequested(PaymentId PaymentId, int Amount) : IEvent { … }
+public record PaymentRequested(PaymentId PaymentId, int Amount) : ICreates<Payment> { … }
 ```
 
 - **You write the name explicitly** (the framework does not derive it from the event's internal name): when the internal name changes, recipients do not break. The type in the envelope is `{prefix}.{module}.{name}.v{version}`:

@@ -5,7 +5,7 @@ application, then a table of where to read next. The [Reference](/reference) has
 
 **Working with an agent?** Install the Claude Code plugin and add the project instructions
 ([Build with AI agents](/ai#set-up-claude-code); other tools: [AGENTS.md](/ai#other-tools)), then ask the agent to build the application
-below. Have it run `dotnet build` and `dotnet run` from the command line: it prints the same two lines as in [section 3](#3-running-it).
+below. Have it run `dotnet build` and `dotnet run` from the command line: it prints the same output as in [section 3](#3-running-it) (the ids are new on every run).
 
 ```bash
 claude plugin marketplace add deedwork/deedwork.github.io
@@ -14,7 +14,7 @@ claude plugin install deedwork@deedwork --scope project
 
 ## 1. The project (from the packages)
 
-The framework comes as NuGet packages (`Deedwork.*`, nuget.org; version 0.99.1). The analyzers and code generators (id members, the interceptor for `FindAsync`
+The framework comes as NuGet packages (`Deedwork.*`, nuget.org; version 0.100.0). The analyzers and code generators (id members, the interceptor for `FindAsync`
 calls, generated command tables, build-time checks) come with the `Deedwork.Core` package and attach themselves to every project that reaches `Deedwork.Core`
 directly or through another package or project; you add nothing to the project file for them. The project file:
 
@@ -27,8 +27,8 @@ directly or through another package or project; you add nothing to the project f
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Deedwork.Core" Version="0.99.1" />
-    <PackageReference Include="Deedwork.Core.Sqlite" Version="0.99.1" />
+    <PackageReference Include="Deedwork.Core" Version="0.100.0" />
+    <PackageReference Include="Deedwork.Core.Sqlite" Version="0.100.0" />
     <!-- Deedwork.Core.Sqlite does not bring EF's SQLite provider: the application chooses it (see the Providers page) -->
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.*" />
   </ItemGroup>
@@ -70,7 +70,29 @@ The framework does not package Tailwind: the application runs its own compiler, 
 
 `wwwroot/app.css` is regenerated on every build; if the file is missing, the app logs warning 1006 at startup in development and the screens appear unstyled.
 
-## 2. First module: id, record, context, two commands
+## 2. First module: id, record, context, two commands, one query
+
+A command takes five steps:
+
+1. A command comes in: the user's request (`record LendBook(…) : ICommand`).
+2. The handler reads the records and decides: `Decision.Reject(rule)` or `Decision.Emit(events)`.
+3. The framework applies each event's effect: the `Create()` of an `ICreates<T>` event gives the new record, the `Apply` of an `IChanges<…>`
+   event changes the records loaded by the ids the event carries.
+4. The framework writes the events to the event log and the records to their tables in one transaction (all or nothing); if someone else
+   changed the same record in the meantime, the result is a conflict and nothing is written.
+5. A query reads the records; the event log tells what happened.
+
+| Concept | What | In the example |
+|---|---|---|
+| Record | Stored state: its key is an id type, its version is `long Version`. The record is stored | `Book` |
+| Event | A business fact that happened. With `ICreates<T>` / `IChanges<…>` the event says what it does to records, and the framework calls `Create()` or `Apply` once while the event is recorded; an event that changes no record carries `IChangesNothing` | `BookAdded : ICreates<Book>`, `BookLent : IChanges<Book>` |
+| Command | The user's request | `AddBook`, `LendBook` |
+| Rule (`Rule`) | A named reason for rejection | `BookRules.Available` |
+| Decision (`Decision`) | The handler's result: `Decision.Reject(rule)` or `Decision.Emit(events)` | `LendBookHandler` |
+| Query | Reads records, changes nothing | `GetBook` |
+
+The `[Creates]` attribute ties a command to the screen's "new" button; `ICreates<T>` declares the record an event creates. Where each thing
+goes, in detail: [Code layout](/code-layout).
 
 `Library.cs`:
 
@@ -120,7 +142,7 @@ public static class BookRules
 public record AddBook(string Title) : ICommand<BookId>;
 
 [Label("Book added")]
-public record BookAdded(BookId BookId, string Title) : IEvent
+public record BookAdded(BookId BookId, string Title) : ICreates<Book>
 {
     public Book Create() => new() { BookId = BookId, Title = Title };
 }
@@ -137,7 +159,7 @@ public sealed class AddBookHandler(CommandPipeline<LibraryDb> pipeline, IIdProvi
 public record LendBook(BookId BookId, string Borrower) : ICommand;
 
 [Label("Book lent")]
-public record BookLent(BookId BookId, string Borrower) : IEvent
+public record BookLent(BookId BookId, string Borrower) : IChanges<Book>
 {
     public void Apply(Book book) => book.Borrower = Borrower;
 }
@@ -150,6 +172,19 @@ public sealed class LendBookHandler(CommandPipeline<LibraryDb> pipeline) : IComm
         : Decision.Emit(new BookLent(cmd.BookId, cmd.Borrower)), ct);
 }
 
+// query: the record as it is now (fields and version); a query only reads
+[Label("Book")]
+public record GetBook(BookId BookId) : IQuery<BookView?>;
+
+public record BookView(string Title, string? Borrower, long Version);
+
+public sealed class GetBookHandler(LibraryDb db) : IQueryHandler<GetBook, BookView?>
+{
+    public Task<BookView?> Handle(GetBook query, CancellationToken ct = default) =>
+        db.Books.AsNoTracking().Where(b => b.BookId == query.BookId)
+            .Select(b => new BookView(b.Title, b.Borrower, b.Version)).SingleOrDefaultAsync(ct);
+}
+
 // book: the requests' place in the story (read in the developer tools; does nothing at run time)
 [Chapter("Lending books")]
 public sealed class LibraryChapter : Chapter
@@ -158,6 +193,7 @@ public sealed class LibraryChapter : Chapter
     {
         c.Step<AddBook>();
         c.Step<LendBook>();
+        c.Step<GetBook>();
     }
 }
 ```
@@ -194,23 +230,45 @@ public static class Demo
             .AddDeedworkCore(typeof(LibraryDb).Assembly)
             .AddDeedworkSqlite();
         await using var sp = services.BuildServiceProvider();
-        await using (var db = await sp.GetRequiredService<IDbContextFactory<LibraryDb>>().CreateDbContextAsync())
+        var factory = sp.GetRequiredService<IDbContextFactory<LibraryDb>>();
+        await using (var db = await factory.CreateDbContextAsync())
             await db.EnsureReady(SchemaUpdate.Apply);   // sets up the schema (an application with a migration set applies the migrations)
 
         var app = sp.GetRequiredService<IApp>();
         var added = (Outcome<BookId>.Ok)await app.Execute(new AddBook("Dune"));
+        string[] output = [.. await After($"AddBook: {added.Kind}", app, factory, added.Value)];
         var first = await app.Execute(new LendBook(added.Value, "Alice"));
+        output = [.. output, .. await After($"LendBook Alice: {first.Kind}", app, factory, added.Value)];
         var second = await app.Execute(new LendBook(added.Value, "Bob"));
-        return [$"{first.Kind}", second is Outcome.Rejected r ? $"{r.Kind}: {r.Message} ({r.Code})" : $"{second.Kind}"];
+        var text = second is Outcome.Rejected r ? $"{r.Kind}: {r.Message} ({r.Code})" : $"{second.Kind}";
+        return [.. output, .. await After($"LendBook Bob: {text}", app, factory, added.Value)];
+    }
+
+    // after a command: its outcome, the last event in the event log (what happened) and the record as it is now (the query through the single gate; fields and version)
+    static async Task<string[]> After(string outcome, IApp app, IDbContextFactory<LibraryDb> factory, BookId id)
+    {
+        await using var db = await factory.CreateDbContextAsync();
+        var last = await db.EventLog.AsNoTracking().OrderByDescending(e => e.Id).FirstAsync();
+        return [outcome, $"  last event: {last.Type} {last.Data}", $"  book: {await app.Query(new GetBook(id))}"];
     }
 }
 }
 ```
 
+After each command the sample prints the outcome, the last event in the event log and the record as it is now (fields and version). A
+rejected command writes nothing: the last event and the version stay the same.
+
 ```
 $ dotnet run
-Ok
-Rejected: Book is already on loan (Available)
+AddBook: Ok
+  last event: BookAdded {"BookId":"01a25711-6ce7-7a86-ae60-597e1bde6638","Title":"Dune"}
+  book: BookView { Title = Dune, Borrower = , Version = 0 }
+LendBook Alice: Ok
+  last event: BookLent {"BookId":"01a25711-6ce7-7a86-ae60-597e1bde6638","Borrower":"Alice"}
+  book: BookView { Title = Dune, Borrower = Alice, Version = 1 }
+LendBook Bob: Rejected: Book is already on loan (Available)
+  last event: BookLent {"BookId":"01a25711-6ce7-7a86-ae60-597e1bde6638","Borrower":"Alice"}
+  book: BookView { Title = Dune, Borrower = Alice, Version = 1 }
 ```
 
 ## 4. Next: what, where

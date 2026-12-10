@@ -1,6 +1,6 @@
 ---
 name: "deedwork-diagnostics"
-description: "Use when the build reports a Deedwork diagnostic (DW001-DW070) or the app stops with a Deedwork startup error. For each: what it wants, the right fix, and the wrong fix (usually suppressing it). Startup errors: CoreStartupException, ScreenModelException, MessagingStartupException, SchemaNotReadyException. Covers the core analyzers and the caching analyzers."
+description: "Use when the build reports a Deedwork diagnostic (DW001-DW084) or the app stops with a Deedwork startup error. For each: what it wants, the right fix, and the wrong fix (usually suppressing it). Startup errors: CoreStartupException, ScreenModelException, MessagingStartupException, SchemaNotReadyException. Covers the core analyzers and the caching analyzers."
 when_to_use: "Any error or warning whose id starts with DW, or a startup exception from the framework."
 metadata:
   author: "Deedwork"
@@ -40,7 +40,7 @@ only what the build cannot see (DI registrations, the EF model, settings).
 | `DW009` | Error | `Create()` does not return a part of a record; a part parameter's `[PartKey]` is in the event | Event changes the owner; add the key field (`int LineNo`) | Give the part its own id just to silence it |
 | `DW010` | Error | An id contract names its own type | `struct BookId : IId<BookId, Guid>` | `IId<OtherId, Guid>` |
 | `DW011` | Error | A `partial` id can be completed | `readonly partial record struct XId(Guid Value)`, containing types `partial`, no alias, not `file` | Write half the members by hand |
-| `DW012` | Warning | At most 10 events from the input per command | Split the command, use a batch (`Decision.Batch`), or, for work sized by stored data, use follow-up work; raise `DeedworkAnalyzerMaxEvents` only when the project needs more | Raising it to pass one command; justified `#pragma` only when the count is provably ≤ 10 |
+| `DW012` | Warning | At most 10 events from the input per command (a `for` loop or an `Enumerable.Range` bounded by a command number with `[Max(n)]` counts by its most rounds) | Split the command, use a batch (`Decision.Batch`), or, for work sized by stored data, use follow-up work; raise `DeedworkAnalyzerMaxEvents` only when the project needs more | Raising it to pass one command; justified `#pragma` only when the count is provably ≤ 10 |
 | `DW013` | Error | A cached handler/personalizer takes only person-independent services | `VaryBy` resolver; handler takes the key value | Inject `ICurrentUser` and suppress (one person's data to another) |
 | `DW014` | Error | Command handlers, subscribers and slices do not call cached queries | Read from `db` in the slice | Suppressing it and deciding on the cached value (`#pragma` with reason only for a preview the slice re-reads from `db`) |
 | `DW015` | Error | A cached query's dependencies are known and change by events | `[Cached(DependsOn = [typeof(X)])]`; do not cache event-log/outside-events reads | Long `Ttl` instead |
@@ -56,7 +56,7 @@ only what the build cannot see (DI registrations, the EF model, settings).
 | `DW025` | Error | A command's named rules have distinct codes | Rename the field or give `Code:` | Suppressing it |
 | `DW026` | Error | Screen attributes are valid on one type (`[Page]` id param, `<Entity>Id` name, `When`, `[Creates]` not taking the id, `[Pick]` list…) | Fix the attribute ([section 8](https://deedwork.github.io/ui-standard#8-definition-checks-at-build-time-the-rest-at-startup)) | Remove `[Page]` and hand-write the page |
 | `DW027` | Error | Messaging attributes are valid (`[Published]` on events, `[Subscriber]` with `IReceive<T>`, `[MessageType]`, no `deedwork.` prefix) | Fix the attribute | Suppressing it |
-| `DW028` | Error | Event shape (one `Apply`/`Create`, parameterless `Create` returning a record, no `[OutsideEvents]` table, `[EventName]`, `[SystemOnly]` only on commands, `[OutsideEvents]` with reason) | Fix the event | Suppressing it |
+| `DW028` | Error | Event shape (no `[OutsideEvents]` table as the type argument of `ICreates<T>` / `IChanges<…>`, `[EventName]`, `[SystemOnly]` only on commands, `[OutsideEvents]` with reason) | Fix the event | Suppressing it |
 | `DW029` | Error | Assembly-wide screen rules (one `[Page]` per entity key, `When` fields exist, `[Creates]` returns the new id) | Fix the duplicate / field / return type | Suppressing it |
 | `DW030` | Error | Two events are not published with the same name and version | Rename or bump `Version` | Suppressing it |
 | `DW031` | Error | Two events in an assembly do not share a name | Rename one or `[EventName("…")]` | Suppressing it |
@@ -99,6 +99,20 @@ only what the build cannot see (DI registrations, the EF model, settings).
 | `DW068` | Error | The record's title (`[Title]`) is in a valid place: at most one per detail result or list row, and not on an id, `[Hidden]`, `[Secret]` or list field | Keep one `[Title]`, on the readable field that names the record (a full name, a title) | Suppressing it (the model then takes the first `[Title]`, wherever it is) |
 | `DW069` | Info | A `[Page]` detail result or a list row with an id has no `[Title]`, its first readable field's name ends in `Number`, `No`, `Code` or `Kod`, and another text field exists: the page heading probably shows a code instead of a name | Add a readable title field marked `[Title]` (for example `[Title] string FullName`), or put `[Title]` on the code itself when the code is the record's name (an order number) | Reorder the fields only to hide it |
 | `DW070` | Error | With `<DeedworkSummaryFiles>true</DeedworkSummaryFiles>`, the project's `deedwork-rules.json` (the book's rules file: the rules the assembly declares with code, sentence, label and translations, and each command's rules) equals what the build expects; the message says whether it is missing, stale (naming the first differing rule or command) or not needed. Test and framework projects are exempt | Run `dotnet build -p:DeedworkSummaryUpdate=true` (the project or the solution), review the diff of the file and commit it with the change | Suppressing it, or editing the file by hand |
+| `DW071` | Error | A public method of an event in the shape of an effect (`void` with 1-3 parameters that are all records or parts; or parameterless returning a record) implements `ICreates<T>` / `IChanges<…>`: the framework finds the effect from the interface, never from the method's name. At most three records or parts | Apply the code fix: it adds the interface in place of `IEvent` and removes `static` (in bulk: `dotnet format analyzers <solution> --diagnostics DW071 DW074 --severity error`); a helper becomes non-public; an `Apply` with more than three records or parts is split into two events | Suppressing it: the event is recorded but the record never changes |
+| `DW072` | Error | An event declares at most one `ICreates<T>` and at most one `IChanges<…>` (inherited ones count) | Split the event; put every record it changes into one `IChanges<T1, T2, T3>` | Suppressing it (the run time stops with the same text) |
+| `DW073` | Error | The type argument of `ICreates<T>` / `IChanges<…>` is a record (a class with a `DbSet` in a context or an id-typed key) or a part | Use the record or the part the event creates or changes | A string, a collection, a .NET or EF Core type, a `[Keyless]` type |
+| `DW074` | Error | Every concrete event declares its effect: `ICreates<T>`, `IChanges<…>` or `IChangesNothing` (not `IChangesNothing` together with an effect interface) | `IChangesNothing` on an event that changes no record (the code fix replaces `IEvent`); otherwise the effect interface | Suppressing it, or `IChangesNothing` on an event whose `Apply` should run |
+| `DW075` | Error | An event's field is not a record or a part, nor a collection of them (list, array, `IEnumerable<T>`; `T?` unwrapped): the event log would store the object as it is after the effects ran | A small data type for the event (`List<KitLineData>`), mapped in `Apply` with `Select(l => new KitLine { … }).ToList()` | Suppressing it (the event log entry silently shows later changes) |
+| `DW076` | Error | `Apply` does not `new` a root record: a new root record comes only from `Create()` of `ICreates<T>` | An event emitted before this one creates it with `ICreates<T>`; or mark the type `[Part]` if it belongs to its owner | Suppressing it (the run time fails: the record does not exist) |
+| `DW077` | Error | `Apply` does not change a `[Document]` record's content (fields and parts that are not `[DocumentState]`, and its `[MemberOf]` members'); only `Create()` writes it | Mark the fields that may change `[DocumentState]`; a correction is a new document record | Suppressing it, or moving the write into a helper method |
+| `DW078` | Error | The owner of `[MemberOf<T>]` is a root record keyed by an id | Point the marker at the root record (a part's owner, not the part) | Suppressing it |
+| `DW079` | Error | A member has a single non-nullable field of its owner's id type | Add the field, or name it on the marker: `[MemberOf<Cart>(nameof(CartId))]` | Making the field nullable, or suppressing it |
+| `DW080` | Error | `[MemberOf]` is not on a part | Remove the marker (a part already belongs to its owner), or make the type a record with its own id | Suppressing it |
+| `DW081` | Error | A member has one owner | Keep one `[MemberOf<T>]`; a record that relates to two records is a record of its own | Suppressing it |
+| `DW082` | Error | An event that creates or changes a member carries the id of every owner in the membership chain | Add the owner's id (non-nullable) to the event | Suppressing it (the save fails: the owner is not loaded) |
+| `DW083` | Error | A membership chain is at most two levels deep | Make the deepest type a record of its own, or a part of its owner | Suppressing it |
+| `DW084` | Error | `Apply` does not change a member's owner id | An event that removes the member and one that creates the new one | Suppressing it |
 
 ## Other codes
 
@@ -106,7 +120,6 @@ Not analyzer rules, but codes the compiler or the IDE shows with the same link s
 
 | Code | Kind | What it means | What to do |
 |---|---|---|---|
-| `DWS001` | Suppressor | The "unused parameter" hint (`IDE0060`) is hidden on an event's `Apply`/`Create` parameter: the framework loads that record from the id in the event and protects its version | Nothing; keep the parameter even if the body does not use it |
 | `DWEXP001` | Experimental API | Remote messaging (`Deedwork.Messaging.Http` delivery, `Deedwork.Messaging.RabbitMq`, remote recipients and senders): the contract can still change | Opt in with `<NoWarn>$(NoWarn);DWEXP001</NoWarn>`; expect changes on upgrade |
 | `DWEXP002` | Experimental API | User flows (`[UserFlow]`, `UserFlowBuilder`): the contract can still change | Opt in with `<NoWarn>$(NoWarn);DWEXP002</NoWarn>`; expect changes on upgrade |
 
@@ -114,6 +127,9 @@ Not analyzer rules, but codes the compiler or the IDE shows with the same link s
 
 - `CoreStartupException` (collects all): two handlers for a request, id provider problems, event name clash across modules, EF-model checks
   from `UseDeedworkModel` (event ids, keys, versions), follow-up work without an inbox.
+- "…not built with the Deedwork.Core.Analyzers analyzers" or "…checked by an old rules version": rebuild that assembly (an assembly that
+  holds only events too) with the current packages and without `DeedworkAnalyzers=false`; do not turn the check off. Without a host the same
+  build fails when its event is first applied ("carries no interface that declares its effect").
 - "…the framework's provider support is not registered": add the provider line `AddDeedworkSqlite()` / `AddDeedworkPostgreSql()`.
 - `ScreenModelException`: screen problems across assemblies (unknown entity, picker without a readable column, id field without a `[Page]`).
 - `MessagingStartupException` / `MessagingConfigurationException`: registrations the build cannot see.
@@ -124,4 +140,4 @@ The message says what to do; do the fix it names.
 ## Read more
 
 - [Per code: the compiler's title, an example and the pages that document it](rules.md)
-- [Anatomy of a slice](https://deedwork.github.io/reference#anatomy-of-a-slice): the "Build-time checks" table (DW001-DW059 and DW061-DW070 in detail)
+- [Anatomy of a slice](https://deedwork.github.io/reference#anatomy-of-a-slice): the "Build-time checks" table (DW001-DW059 and DW061-DW084 in detail)

@@ -13,7 +13,7 @@ example (wrong → right) where one line can show the rule, and the pages that d
 ## DW002
 
 - Title: The event does not carry the id of the record it changes or creates
-- Example: `record BookLent(string Borrower) : IEvent { public void Apply(Book book) … }` → `record BookLent(BookId BookId, string Borrower) : IEvent`
+- Example: `record BookLent(string Borrower) : IChanges<Book> { public void Apply(Book book) … }` → `record BookLent(BookId BookId, string Borrower) : IChanges<Book>`
 - Docs: [Writing only from events](https://deedwork.github.io/reference#writing-only-from-events), [Build-time checks](https://deedwork.github.io/reference#build-time-checks-analyzer-deedworkcoreanalyzers)
 
 ## DW003
@@ -55,7 +55,7 @@ example (wrong → right) where one line can show the rule, and the pages that d
 ## DW009
 
 - Title: The event changes or creates a part of a record on its own
-- Example: `record LineAdded(InvoiceId InvoiceId) : IEvent { public InvoiceLine Create() … }` → the event changes the invoice and carries the part's key: `record LineAdded(InvoiceId InvoiceId, int LineNo) : IEvent { public void Apply(Invoice invoice) … }`
+- Example: `record LineAdded(InvoiceId InvoiceId) : ICreates<InvoiceLine> { public InvoiceLine Create() … }` → the event changes the invoice and carries the part's key: `record LineAdded(InvoiceId InvoiceId, int LineNo) : IChanges<Invoice> { public void Apply(Invoice invoice) … }`
 - Docs: [The parts of a record](https://deedwork.github.io/reference#the-parts-of-a-record-ddd-aggregate-an-invoice-and-its-lines)
 
 ## DW010
@@ -169,7 +169,7 @@ example (wrong → right) where one line can show the rule, and the pages that d
 ## DW028
 
 - Title: Event definition is invalid
-- Example: `public Book Create(string title)` → `public Book Create() => new() { BookId = BookId, Title = Title };`
+- Example: `record VisitLogged(…) : ICreates<Visit>` with `[OutsideEvents] class Visit` → write the `[OutsideEvents]` table outside events (`db.Add(visit)` in the handler)
 - Docs: [Event name and tags](https://deedwork.github.io/ui-standard#event-name-and-tags), [Build-time checks](https://deedwork.github.io/reference#build-time-checks-analyzer-deedworkcoreanalyzers)
 
 ## DW029
@@ -424,10 +424,89 @@ example (wrong → right) where one line can show the rule, and the pages that d
 - Example: a rule's sentence changed, `deedwork-rules.json` still has the old one → `dotnet build -p:DeedworkSummaryUpdate=true`, then commit the updated file
 - Docs: [11. What changed](https://deedwork.github.io/book#11-what-changed)
 
-## DWS001
+## DW071
 
-- Title: Unused parameter hint hidden on an event's Apply/Create
-- Docs: [Writing only from events](https://deedwork.github.io/reference#writing-only-from-events)
+- Title: The event's effect method does not implement an effect interface
+- Example: `record BookLent(BookId BookId) : IEvent { public void Apply(Book book) … }` → `record BookLent(BookId BookId) : IChanges<Book> { public void Apply(Book book) … }`
+- Docs: [Build-time checks](https://deedwork.github.io/reference#build-time-checks-analyzer-deedworkcoreanalyzers)
+
+## DW072
+
+- Title: The event declares more than one ICreates or more than one IChanges
+- Example: `record Moved(…) : IChanges<Shelf>, IChanges<Book>` → `record Moved(…) : IChanges<Shelf, Book>`
+- Docs: [Build-time checks](https://deedwork.github.io/reference#build-time-checks-analyzer-deedworkcoreanalyzers)
+
+## DW073
+
+- Title: The effect interface's type argument is not a record or a part
+- Example: `record Noted(…) : IChanges<string>` → `record Noted(…) : IChanges<Book>`
+- Docs: [Build-time checks](https://deedwork.github.io/reference#build-time-checks-analyzer-deedworkcoreanalyzers)
+
+## DW074
+
+- Title: The event does not declare its effect
+- Example: `record ShelfCleared(ShelfId ShelfId) : IEvent;` → `record ShelfCleared(ShelfId ShelfId) : IChangesNothing;`
+- Docs: [Build-time checks](https://deedwork.github.io/reference#build-time-checks-analyzer-deedworkcoreanalyzers)
+
+## DW075
+
+- Title: The event carries a record's or a part's object
+- Example: `record KitLinesSet(KitOrderId KitOrderId, List<KitLine> Lines)` → `record KitLinesSet(KitOrderId KitOrderId, List<KitLineData> Lines)`
+- Docs: [Build-time checks](https://deedwork.github.io/reference#build-time-checks-analyzer-deedworkcoreanalyzers)
+
+## DW076
+
+- Title: Apply creates a new root record
+- Example: `public void Apply(Shelf shelf) => _ = new Book { … };` → `record BookAdded(…) : ICreates<Book> { public Book Create() => new() { … }; }` emitted before
+- Docs: [Build-time checks](https://deedwork.github.io/reference#build-time-checks-analyzer-deedworkcoreanalyzers)
+
+## DW077
+
+- Title: Apply changes the content of a document record
+- Example: `public void Apply(Invoice invoice) => invoice.Total = Total;` → `[DocumentState] public string State { get; set; }` and `invoice.State = State;`, or a new document record
+- Docs: [Build-time checks](https://deedwork.github.io/reference#build-time-checks-analyzer-deedworkcoreanalyzers)
+
+## DW078
+
+- Title: The owner of a member record is not a root record with an id key
+- Example: `[MemberOf<Address>] class Slot` (Address is a part) → `[MemberOf<Cart>] class CartLine`
+- Docs: [Build-time checks](https://deedwork.github.io/reference#build-time-checks-analyzer-deedworkcoreanalyzers)
+
+## DW079
+
+- Title: A member record needs a single non-nullable field for its owner's id
+- Example: `[MemberOf<Cart>] class CartLine { CartId? CartId; }` → `CartId CartId { get; init; }`, or `[MemberOf<Cart>(nameof(Current))]` with two fields
+- Docs: [Build-time checks](https://deedwork.github.io/reference#build-time-checks-analyzer-deedworkcoreanalyzers)
+
+## DW080
+
+- Title: [MemberOf] on a part
+- Example: `[Part, MemberOf<Cart>] class Slot` → `[Part] class Slot` (a part is already inside its owner)
+- Docs: [Build-time checks](https://deedwork.github.io/reference#build-time-checks-analyzer-deedworkcoreanalyzers)
+
+## DW081
+
+- Title: A member record declares more than one owner
+- Example: `[MemberOf<Cart>, MemberOf<Order>] class Line` → one owner; a record that relates to both is a record of its own
+- Docs: [Build-time checks](https://deedwork.github.io/reference#build-time-checks-analyzer-deedworkcoreanalyzers)
+
+## DW082
+
+- Title: The event does not carry the id of a member's owner
+- Example: `record LineAdded(CartLineId CartLineId) : ICreates<CartLine>` → `record LineAdded(CartId CartId, CartLineId CartLineId) : ICreates<CartLine>`
+- Docs: [Build-time checks](https://deedwork.github.io/reference#build-time-checks-analyzer-deedworkcoreanalyzers)
+
+## DW083
+
+- Title: The membership chain is deeper than two levels
+- Example: `[MemberOf<LineNote>] class Deep` where `LineNote` is a member of `CartLine`, a member of `Cart` → make `Deep` a record of its own or a part
+- Docs: [Build-time checks](https://deedwork.github.io/reference#build-time-checks-analyzer-deedworkcoreanalyzers)
+
+## DW084
+
+- Title: Apply changes a member's owner
+- Example: `public void Apply(CartLine line) => line.CartId = To;` → an event that removes the line and one that creates it in the other cart
+- Docs: [Build-time checks](https://deedwork.github.io/reference#build-time-checks-analyzer-deedworkcoreanalyzers)
 
 ## DWEXP001
 

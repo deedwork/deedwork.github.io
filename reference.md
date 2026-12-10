@@ -4,7 +4,7 @@ The detailed reference of Deedwork, an event-based application framework for .NE
 the [Overview](/overview) explains the model. Code is organised as vertical slices with a functional core and an imperative shell; screens are
 generated from commands and queries (htmx + Razor on the server).
 
-**If you are just starting:** [Getting started](/getting-started) (the smallest working application, installing from a package, and the reading order).
+**If you are just starting:** [Getting started](/getting-started) (the smallest working application, installing from a package, and the reading order), then [Code layout](/code-layout) (what goes where: events, the decision, parts, member and document records).
 Provider differences: [Database providers: SQLite and PostgreSQL](/providers); release notes: [Changelog](/changelog).
 
 Packages (NuGet) and what each contains:
@@ -66,7 +66,7 @@ Deedwork.OpenTelemetry            OpenTelemetry connection (optional package): t
 Deedwork.Caching.Analyzers        inside the Deedwork.Caching package (not a separate package): the cache's analyzers (DW013-DW018, DW060) and the dependency generator; attached automatically to a project that references Deedwork.Caching
 Deedwork.Core.Analyzers           inside the Deedwork.Core package (not a separate package): build-time source generator: finds the command → event link and the events a command expects on rejection (generated table DeedworkTables; the catalog reads it),
                                   query → the records it reads (QueryReads; inference shared with the cache), the FindAsync catcher, members of id types (short form), command → named rule, API endpoints (ApiGenerator),
-                                  multi-language texts (TextsGenerator) and analyzers (DW001-DW070, except the cache's DW013-DW018 and DW060), the table of user flows (UserFlowGenerator)
+                                  multi-language texts (TextsGenerator) and analyzers (DW001-DW084, except the cache's DW013-DW018 and DW060), the table of user flows (UserFlowGenerator)
 Deedwork.Core.Web.DevTools        developer tools (optional): /_deedwork/catalog, /_deedwork/architecture (embedded ELK; the map of user flows is at
                                   ?userflow=), /_deedwork/chain (transaction chain), /_deedwork/book (the application's book); only in development and only from a local address
 Deedwork.DevTools.Abstractions    the contract for add-ons' contributions to the developer tools (ICatalogContributor: table, badge, link, entry; IDevToolsActions: action); references
@@ -251,7 +251,7 @@ a few milliseconds; while the file is rewritten, a few seconds (the application 
 ### Analyzers and generators
 
 `Deedwork.Core.Analyzers` collects "which events does this command produce" and "which commands does this subscriber run" at build time; the same
-analyzers catch `FindAsync` lookups ([Messaging: a record that is not found](/messaging#a-record-that-is-not-found-without-developer-work)) and perform the build-time checks (DW001-DW070, except the cache's DW013-DW018 and DW060).
+analyzers catch `FindAsync` lookups ([Messaging: a record that is not found](/messaging#a-record-that-is-not-found-without-developer-work)) and perform the build-time checks (DW001-DW084, except the cache's DW013-DW018 and DW060).
 
 #### Where the generated information is kept
 
@@ -275,11 +275,14 @@ the build does not add it a second time; you can delete it. To turn them off in 
 </PropertyGroup>
 ```
 
-In a project where you turn this off, the catalog says "not scanned", `FindAsync` is not caught, and the build-time checks (DW001-DW070) do not run. For this reason a
+In a project where you turn this off, the catalog says "not scanned", `FindAsync` is not caught, and the build-time checks (DW001-DW084) do not run. For this reason a
 hosted application whose handler, request, or database context is in such an assembly does not start (`CoreStartupException`, with the name of the assembly and
 what to look at; the messaging package also checks the assemblies of events, subscribers, and notices and reports through its own startup exception, and the caching package checks those of handlers and personalizers).
-Operating rule: a check done at build time is not repeated at startup; the only fallback at startup is this "built with the analyzers" marker
-(one type lookup per assembly). Without a host (for example a test helper) this startup check does not run.
+The assemblies of the events that these assemblies' commands can emit are checked too (a shared assembly that holds only events included). The
+marker also carries the rules version: an assembly checked with an older version's rules does not start either ("rebuild it"). Operating rule: a
+check done at build time is not repeated at startup; the only fallback at startup is this "built with the analyzers" marker (one table read per
+assembly). Without a host (for example a test helper) this startup check does not run; an event without an interface that declares its effect still
+fails there the first time it is applied.
 
 ## The application's tests
 
@@ -403,11 +406,12 @@ The code examples below are taken from the sample application (course enrolment;
 The one exception is the screen attributes: `[Page(List = …)]` and `[Pick(…)]` can refer to the query type of another slice
 (by full name: `typeof(ListCourses.ListCourses)`, because the slice folder and the record carry the same name):
 - `record <Action>(…) : ICommand`               Business Action (notation: `command`)
-- `record <Fact>(…) : IEvent { Create(); Apply(entity…) }` Business Fact + its effect on the entity (notation: `event` + `on E => …`): `Create()` returns the new record, and `Apply` does the effect on an existing one
+- `record <Fact>(…) : ICreates<E> / IChanges<E…> { Create(); Apply(entity…) }` Business Fact + its effect on the entity (notation: `event` + `on E => …`): `Create()` returns the new record, and `Apply` does the effect on an existing one
 - `static class <Action>Rule { Decide(cmd, entities…) }` Business Rules → Decision (notation: `require/emit`)
 
 A decision can publish more than one event: `Decision.Emit(a, b, …)`. The events are applied in the order given, and they enter the event log in the same order
-and with increasing ids; if one cannot be applied, none is written. Acceptance without an event (`Decision.Emit()`) is a definition error: if no change
+and with increasing ids; if one cannot be applied, none is written. When creating related records in the same command, EF orders the inserts only by
+the relationship defined in the model; if the foreign key is defined only in the database the order is not guaranteed, so define the relationship in the EF model. Acceptance without an event (`Decision.Emit()`) is a definition error: if no change
 is needed, the rule says the reason with `Decision.Reject`. A command writes at most `Deedwork:MaxEventsPerCommand` (default 10) events
 ("Concurrency → Operations"). Work whose count comes from stored data is not done in a single command: the decision writes its event and asks for **follow-up work**
 (`Decision.Emit(new CourseArchived(id)).FollowUp(new UnsubscribeStudentsWork(id))`); the steps of the follow-up work remove the students piece by piece,
@@ -470,9 +474,16 @@ The handler does not call `Apply`, so it cannot forget: the pipeline (`EventEffe
 from the ids in the event (`Apply(Course course)` + `CourseId` → that course; two records of the same type by parameter name:
 `Apply(Course from, Course to)` ↔ `FromCourseId`, `ToCourseId`). The event carries the id of every record it changes and creates in a field that cannot be empty
 (see [Records are keyed by id](#records-are-keyed-by-id-the-framework-enforces-this) below); a record whose id is not in the event is not changed, and it gives an error. The record of an id that is named in the event but does not
-enter `Apply` must exist at the end of the transaction; if an event that creates a record forgets to write `Create()`, an exception is thrown and nothing
-is saved. You can write `Apply` and `Create` as instance or static (`static`) methods: an effect that does not use the event's data (`CourseArchived`: sets the course to
-"archived") is static.
+enter `Apply` must exist as soon as that event is applied (the check runs right after the event, not at the end of the transaction); if an event that creates
+the record forgets to write `Create()` or is emitted after this one, an exception is thrown (the message names the later event) and nothing is saved. `Apply` and `Create` are instance methods of the effect interface the event declares (`IChanges<…>`, `ICreates<T>`); they are not
+written `static`. A new root record comes only from `Create()` of `ICreates<T>`; `Apply` does not create a new root record (`DW076` at build time).
+
+An event does not carry a record's object (`DW075`): an event field cannot be of a record or part type (or a list of them). The event and the
+record would share the same object; since the event data is written to the event log after the effects ran, a later event's change in the same
+command would also enter the earlier event's record (the log would show 9 while the line's quantity was 2). Use a small data type for the event,
+and `Apply` maps it with a `Select` (`LineData` in the [Document records](#document-records) example below). In the catalog (developer tools) an
+event's effect is the record returned by `Create()` and the records that enter `Apply`; for an event that changes a member record the member's
+owner does not appear in that list, and the owner's version still increases ([Member records](#member-records)).
 
 ### Slow work and external reads are in the slice, and hold no lock
 
@@ -530,18 +541,24 @@ Data that is born together, changes together, and is referred to by a single id:
 customer, address) and its lines ("line 3" is only "line 3 of that invoice"). You map a part in EF as an owned type (`OwnsOne`,
 `OwnsMany`; EF "owned") or a complex type (`ComplexProperty`, `ComplexCollection`; EF "complex type"); **which storage
 form to choose is up to the developer**, and the framework gives the same behavior for all of them. Everyone looking from outside sees only the owner:
+- **Marker:** a part type is marked `[Part]` (a class or a struct). A type that carries an EF attribute (`[Owned]`, `[ComplexType]`) or a `[PartKey]`
+  field does not need it; for a part that comes from another assembly and cannot take an attribute, put `[Parts(typeof(T))]` on the context class. A
+  record is recognized by its root id key. A type mapped as a part by fluent configuration but unmarked, and a type marked as a part but mapped as a
+  root record, stop startup (`UseDeedworkModel`); the analyzer reads the marker at build time.
 - **Version and concurrency:** when a part is added, changed, or deleted, the owner's `Version` increases by one per command (for an owned type the framework
   increases it, for a complex type EF already counts the owner as changed; for a nested part, the outermost owner). A concurrent command that read the invoice
   conflicts when a line changes; if two commands change different lines, the second conflicts (the update is not lost); the version the screen saw (`SeenVersions`), the records
   a rejection was based on, and record-level authorization see the invoice (the policy sees the invoice as "changed" and does not see the lines as separate records). A part needs no `Version`
-  and no id.
+  and no id. A list rebuilt without a change (lines removed and added again with the same values, a line whose value stays the same) is not a change,
+  and the version does not increase; the event is still written to the event log. In a list stored as JSON, a change in order alone is a change
+  (version +1); in a separate table the order is not stored, so it is not.
 - **The event changes the owner:** the event carries the owner's id (the `invoice:<id>` tag) and adds, changes, or removes the part inside the owner.
   `Create()` cannot return a part (a startup error, `UseDeedworkModel`, the message names the owner; the same at runtime; a build
   error `DW009` for a part type that carries EF's owned-type or complex-type attribute). A slice that changes a part outside an event gets an "outside-event write" error.
 - **A part as an `Apply` parameter (changing an existing part):** the event carries the owner's id and the part's key, `Apply` receives the owner and the
   part, and the framework finds the part in the owner's loaded list:
   ```csharp
-  public record KitLineQuantityChanged(KitOrderId KitOrderId, int LineNo, int Quantity) : IEvent
+  public record KitOrderLineQuantityChanged(KitOrderId KitOrderId, int LineNo, int Quantity) : IChanges<KitOrder, KitLine>
   {
       public void Apply(KitOrder order, KitLine line) => line.Quantity = Quantity;   // only maps (DW008 clean)
   }
@@ -570,7 +587,7 @@ form to choose is up to the developer**, and the framework gives the same behavi
   the framework finds the line, and `Apply` removes it from the owner's list (in every mapping: in a separate table the row is deleted, in a JSON and a complex list the column
   is rewritten; the owner's version +1, concurrency is the owner's):
   ```csharp
-  public record KitLineRemoved(KitOrderId KitOrderId, int LineNo) : IEvent
+  public record KitOrderLineRemoved(KitOrderId KitOrderId, int LineNo) : IChanges<KitOrder, KitLine>
   {
       public void Apply(KitOrder order, KitLine line) => order.Lines.Remove(line);   // DW008 clean
   }
@@ -580,7 +597,7 @@ form to choose is up to the developer**, and the framework gives the same behavi
   a local variable, `Add` of the parameter, removing the parameter from its own collection or from the event's or a static list, a chain that goes through an indexer
   (`order.Groups[0].Lines`), `Clear()`, `RemoveAll(…)`. The analyzer does not see the EF model: it does not know which parameter is the owner;
   an `Apply` that removes the line from the list of another parameter (`other.Lines.Remove(line)`) is not reported, and is a mistake the test will catch. The line
-  can be a class without value equality: `Remove` removes the very object the framework found. Examples: `KitLineRemoved` (test application) and the invoice's
+  can be a class without value equality: `Remove` removes the very object the framework found. Examples: `KitOrderLineRemoved` (test application) and the invoice's
   `InvoiceLineDropped` (in five mappings).
 - **A part without a key: Remove/Add.** A list part without a key (a JSON or complex list, without `[PartKey]`) cannot be an Apply parameter,
   and is changed inside the owner's `Apply`. In a project where `DW008` is on, looking for a line (`Lines.Single(l => …)`, `RemoveAll`) counts as a call
@@ -590,6 +607,11 @@ form to choose is up to the developer**, and the framework gives the same behavi
   (`order.ShipTo = new …`, `invoice.BillTo.City = City`).
 - **The line number is in the rule:** the rule calculates the number of the new line and puts it in the event (`Apply` only maps); if you give the line an id type (`LineId`)
   and put it in the event, every event also writes the line's tag: it is not forbidden, but it is an unnecessary cost.
+- **The value of a part's key comes from the application:** the application gives the value of a part's key written on the class; the framework
+  configures that key as "not generated by the database" (including a `long` or `Guid` key chosen by EF's naming convention and a generation setting
+  that the provider sets by convention). It does not touch an explicitly written generation setting (`ValueGeneratedOnAdd()`,
+  `[DatabaseGenerated(DatabaseGeneratedOption.Identity)]`), EF's hidden key or the owner's key. If you want the database to generate it, write
+  `ValueGeneratedOnAdd()` on the key.
 
 The storage forms side by side (the cost is below the table).
 
@@ -598,7 +620,7 @@ The storage forms side by side (the cost is below the table).
 | `OwnsOne(i => i.BillTo)` | the owner's columns + `Version`, a single `UPDATE` | nothing | single part: no key | works on both |
 | `OwnsOne(…, b => b.ToJson())` | the owner's JSON column + `Version` | nothing | single part: no key | on both |
 | `OwnsMany(i => i.Lines, l => l.ToJson())` | a single-field change writes only that field (`json_set` / `jsonb_set`), add/delete writes the whole column; `Version` in the same `UPDATE` | nothing (EF uses a hidden order number; it has no column, the database produces nothing) | `[PartKey]` (EF does not let you define a key in a JSON list) | a paged list of the lines (`SelectMany(…).Skip.Take`) **cannot be translated on SQLite** ("APPLY"), works on PostgreSQL |
-| `OwnsMany(…, l => { l.ToTable(…); l.WithOwner().HasForeignKey(…); l.HasKey(owner, No); l.Property(x => x.No).ValueGeneratedNever(); })` | line `INSERT`/`UPDATE`/`DELETE` + the owner's `Version` `UPDATE` (SQLite 2 commands, PostgreSQL a single batch send) | the line number (the rule gives it, the event carries it) | EF's key (`No`); no attribute needed | on both, including the paged list |
+| `OwnsMany(…, l => { l.ToTable(…); l.WithOwner().HasForeignKey(…); l.HasKey(owner, No); })` | line `INSERT`/`UPDATE`/`DELETE` + the owner's `Version` `UPDATE` (SQLite 2 commands, PostgreSQL a single batch send) | the line number (the rule gives it, the event carries it) | EF's key (`No`); no attribute needed | on both, including the paged list |
 | `OwnsMany(…, l => l.ToTable(…))` (EF's default key: hidden `Id`, the database produces it) | the same | nothing | `[PartKey]` (the hidden `Id` does not count) | **EF cannot save on SQLite** (the generated part of a composite key: `NOT NULL constraint failed`); a single-column key (`l.Property<int>("Id"); l.HasKey("Id")`) also works on SQLite |
 | `ComplexProperty(i => i.BillTo)` | the owner's columns + `Version` | nothing | single part: no key (must be a class, not a struct) | on both |
 | `ComplexProperty(…, b => b.ToJson())` | the owner's JSON column (whole) + `Version` | nothing | single part: no key | on both |
@@ -611,7 +633,7 @@ a database-produced row key: a row key produced by EF also works; `StoreGenerate
 team-kit order of the test application (`KitOrder`): the address is a complex type (the order's columns), the lines are an owned
 separate table, the key is (order, line no); the lines are a list on the order's page (`KitOrderLines`), the actions are the order's (add a line, remove a line, change the
 quantity, change the address; there is no screen action per line). The event that changes the quantity takes the part as a parameter
-(`KitLineQuantityChanged`, above), and so does the one that removes (`KitLineRemoved`, `order.Lines.Remove(line)`). A command with a part parameter (the quantity of a line, without hooks, a single-line order)
+(`KitOrderLineQuantityChanged`, above), and so does the one that removes (`KitOrderLineRemoved`, `order.Lines.Remove(line)`). A command with a part parameter (the quantity of a line, without hooks, a single-line order)
 makes the same database command and change-scan count as the one that adds a line (commands / scans: SQLite 8 / 3, PostgreSQL 4 / 4: in a single
 query with the order's lines, the line's `UPDATE` and the order's version; pinned by a test). The Remove/Add form of the same change writes two events, allocates more,
 and on SQLite makes 10 commands against 8. Applying the event's effect (the order and the line in the tracker) allocates 296 bytes in Release (656 Debug), and for a single-record event 208 (568 Debug)
@@ -619,6 +641,140 @@ and on SQLite makes 10 commands against 8. Applying the event's effect (the orde
 lookup), and the line loop does not allocate. An event without a part parameter does not
 enter this code. A command that changes a part allocates more than a single-event command on a record without parts: part of the difference is the owner's version `UPDATE` (the concurrency guarantee itself), and the rest is EF tracking and writing the line
 (the core's cost tests pin the budgets). Without parts, none of this code runs.
+
+### Member records
+
+A record with its own id and table that belongs to an owner (the lines of a cart in a separate table, each with its own id) is a member record:
+`[MemberOf<Cart>] public class CartLine { CartLineId, CartId, … }`.
+- **Owner:** found from the member's single non-nullable field of the owner's id type; if there is more than one, the name is given on the
+  marker (`[MemberOf<Cart>(nameof(CartId))]`). The owner is a root record with an id key, a part does not take the marker, and a member has a
+  single owner (`DW078`-`DW081`).
+- **Event:** an event that creates or changes a member carries the id of every owner in the membership chain in a non-nullable field (`DW082`);
+  the owner does not have to be an `Apply` parameter. If the event carries the id of the wrong owner, the command fails and nothing is written.
+- **The owner's version:** when a member is added, really changed or removed, the framework increases the owner's version by one per command
+  (along the chain on two levels; also when a member's part changes). A concurrent command that read the owner therefore conflicts; the version
+  the screen saw, the records a rejection was based on and record-level authorization see the owner as "changed"; a cached query that reads the
+  owner is refreshed. The framework finds the owner among the objects loaded by the event's ids (if the slice did not load it, it loads it once by
+  the event's id); it does not go to the database while saving.
+- **Limits:** a member can have members, at most two levels (`DW083`). A member cannot change owner (`DW084`): moving it is two events, one
+  removes the member, one creates the new one. Code that writes a member outside events (`OutsideEvents`) loads its owner too; otherwise the save
+  fails.
+- **Decision:** a decision that looks at members also loads the owner or writes `DependsOn(owner)`: a decision that reads the members only with a
+  query is not protected against a new member added in between.
+- **Concurrency:** commands that change members of the same owner at the same time make each other wait or conflict (the owner's tag takes a
+  write lock; on PostgreSQL, under real parallelism one of them conflicts). No update is lost.
+- **Cost:** only in a command that changes a member: one `UPDATE` of the owner (and one read if the slice did not load the owner). A model
+  without members does no extra work.
+
+Part, member or independent record:
+
+| | Part | Member record | Independent record |
+|---|---|---|---|
+| Marker | `[Part]` (not needed with an EF attribute or `[PartKey]`) | `[MemberOf<TOwner>]` | none |
+| Id and table | No id; inside the owner or in a table tied to the owner | Its own id and table; holds the owner's id in a field | Its own id and table |
+| What the event carries | The owner's id (for a list part, the line's key too) | Its own id and the id of every owner in the membership chain | Its own id |
+| The owner's version | Increases when a part is added, changed or removed | Increases when a member is added, really changed or removed | Does not change |
+| When | Data that is born and changes together, in small numbers | Belongs to the owner but is read on its own or is numerous | Has a life of its own |
+
+### Document records
+
+A record marked `[Document]` (a document record: an issued invoice) does not change its content once created: only the fields marked
+`[DocumentState]` (the state) change in `Apply`; writing to its content or parts is a build error (`DW077`). `Create` is free. A correction is a
+new document record. Limit: `DW077` does not see a write in a helper method that `Apply` calls (with `DW008` on, the helper call is reported
+separately). A document record's member is locked together with it. No new member is added to an existing document record (an error at run time):
+a document record and its members are created in the same command, so the number of members is bounded by the per-command event limit
+(`Deedwork:MaxEventsPerCommand`). In a document record with many lines, the lines are parts.
+
+Draft → document record: a draft is an ordinary record. The first save `DraftInvoiceOpened` creates the draft, later saves `DraftInvoiceSaved`
+change it (there is no "create if missing" event; the decision chooses). Issuing is `InvoiceIssued`: the decision copies the draft's lines into
+the event, `Create()` builds the invoice, `Apply` marks the draft "issued". Payment `InvoicePaid` changes only the state field. Details:
+[Code layout](/code-layout).
+
+```csharp
+public readonly partial record struct DraftInvoiceId(Guid Value) : IId<DraftInvoiceId, Guid>;
+public readonly partial record struct InvoiceId(Guid Value) : IId<InvoiceId, Guid>;
+
+public enum DraftStatus { Open, Issued }
+public enum InvoiceStatus { Unpaid, Paid }
+
+public sealed class DraftInvoice
+{
+    public DraftInvoiceId DraftInvoiceId { get; init; }
+    public string Customer { get; set; } = "";
+    public List<DraftLine> Lines { get; set; } = [];
+    public DraftStatus Status { get; set; }
+    public long Version { get; set; }
+}
+
+[Part]
+public sealed class DraftLine
+{
+    public int No { get; set; }
+    public string Product { get; set; } = "";
+    public int Quantity { get; set; }
+    public decimal Price { get; set; }
+}
+
+[Document]
+public sealed class Invoice
+{
+    public InvoiceId InvoiceId { get; init; }
+    public DraftInvoiceId DraftInvoiceId { get; set; }
+    public string Customer { get; set; } = "";
+    public List<InvoiceLine> Lines { get; set; } = [];
+    [DocumentState] public InvoiceStatus Status { get; set; }
+    public long Version { get; set; }
+}
+
+[Part]
+public sealed class InvoiceLine
+{
+    public int No { get; set; }
+    public string Product { get; set; } = "";
+    public int Quantity { get; set; }
+    public decimal Price { get; set; }
+}
+
+public sealed record LineData(int No, string Product, int Quantity, decimal Price);
+
+public sealed record DraftInvoiceOpened(DraftInvoiceId DraftInvoiceId, string Customer, IReadOnlyList<LineData> Lines) : ICreates<DraftInvoice>
+{
+    public DraftInvoice Create() => new()
+    {
+        DraftInvoiceId = DraftInvoiceId,
+        Customer = Customer,
+        Lines = [.. Lines.Select(l => new DraftLine { No = l.No, Product = l.Product, Quantity = l.Quantity, Price = l.Price })],
+    };
+}
+
+public sealed record DraftInvoiceSaved(DraftInvoiceId DraftInvoiceId, string Customer, IReadOnlyList<LineData> Lines) : IChanges<DraftInvoice>
+{
+    public void Apply(DraftInvoice draft)
+    {
+        draft.Customer = Customer;
+        draft.Lines = [.. Lines.Select(l => new DraftLine { No = l.No, Product = l.Product, Quantity = l.Quantity, Price = l.Price })];
+    }
+}
+
+public sealed record InvoiceIssued(InvoiceId InvoiceId, DraftInvoiceId DraftInvoiceId, string Customer, IReadOnlyList<LineData> Lines)
+    : ICreates<Invoice>, IChanges<DraftInvoice>
+{
+    public Invoice Create() => new()
+    {
+        InvoiceId = InvoiceId,
+        DraftInvoiceId = DraftInvoiceId,
+        Customer = Customer,
+        Lines = [.. Lines.Select(l => new InvoiceLine { No = l.No, Product = l.Product, Quantity = l.Quantity, Price = l.Price })],
+    };
+
+    public void Apply(DraftInvoice draft) => draft.Status = DraftStatus.Issued;
+}
+
+public sealed record InvoicePaid(InvoiceId InvoiceId) : IChanges<Invoice>
+{
+    public void Apply(Invoice invoice) => invoice.Status = InvoiceStatus.Paid;
+}
+```
 
 ### Writing through a navigation: with the record's id
 
@@ -636,7 +792,7 @@ You can write them through the change tracker without a scope (`Add`, `Update`, 
 
 ### Build-time checks (analyzer, `Deedwork.Core.Analyzers`)
 
-DW001-DW004, DW006, DW009-DW011, DW019-DW031, DW033-DW037, DW039, DW040, DW042-DW047, DW049, DW050, DW052-DW059, DW061, DW062, DW066, DW068, and DW070 are errors; DW005, DW012, DW032, DW038, DW041, DW048, DW051, DW064, DW065, and DW067 are warnings;
+DW001-DW004, DW006, DW009-DW011, DW019-DW031, DW033-DW037, DW039, DW040, DW042-DW047, DW049, DW050, DW052-DW059, DW061, DW062, DW066, DW068, and DW070-DW084 are errors; DW005, DW012, DW032, DW038, DW041, DW048, DW051, DW064, DW065, and DW067 are warnings;
 DW007 and DW069 are information; DW008 and DW063 are warnings that are off by default (to turn them on, see below). The cache rules (DW013-DW018, DW060) are in the caching package's own analyzer ([Caching: analyzer and startup check](/caching#analyzer-and-startup-check)). The four generators that write the tables (command → event, query → records it reads, API endpoints, cache
 dependencies) run only at build time, not while typing in the IDE: they depend on the whole build, and they would run from scratch on every edit (the cost grows
 with the number of features; a test checks that they do not run in the IDE). What they produce is read only at runtime; code does not refer to it.
@@ -655,11 +811,11 @@ naming (`Id`, `{Type}Id`); if the key cannot be found statically, the analyzer s
 | `DW005` | Warning. An untracked read in a command's rule (a lambda, local function, or method that returns `Decision`; including `pipeline.Execute(async db => …)`): a projection (`Select` …; not counted if the result is a context record), a count/existence check (`Count`, `Any` …), `AsNoTracking`, a read of the framework's table or of a `[Keyless]` table; unless the same slice has `db.DependsOn(…)`. This read is not protected against concurrent commands (the guard protects only the loaded application records; tracking a framework record or a keyless table's record does not protect either, and there the only remedy is `DependsOn`). Limits: a read in a called helper is not seen; the correctness of the declared tag is not checked; a record searched by a condition and not found (absence) is left to DW051. An existence check (Any) whose condition fixes, by equality, every column of the record's key or of a unique index is not reported: a concurrent second insert hits the index and the command ends in a conflict, and no `#pragma` is needed. If the rule does not rely on the read in any other case, use a `#pragma` with a justification. |
 | `DW006` | An EF lookup that the framework cannot intercept, anywhere in the assembly: a synchronous `Find`, `Find`/`FindAsync` given as a method group, or a `FindAsync` call in a form the interceptor cannot locate. In the reaction to an incoming message, a record that is not found would not enter the rejection basis; write `await …FindAsync(…)`. |
 | `DW007` | Information (generator; visible only at build time). A command, event, subscriber, or message type cannot be written by name from the generated code (private nested, file-local, open generic): it was not written to the command → event catalog. |
-| `DW008` | Warning, **off by default**. Non-mapping work in the body of an event's `Apply(...)` or `Create()`. Allowed: the event's own field or property, a constant (`const`, an enum value, `-1`, `nameof`), `null`, `default`; assigning these to a member of the record (`record.A = X`, `record.Inner.A = X`), a parameterless `new Entity { … }` made of these (including inner initializers), `Add(value)` / `Remove(value)` on the record's collection (`ICollection<T>`), removing the part parameter that the framework finds from another `Apply` parameter's collection (`Apply(KitOrder order, KitLine line) => order.Lines.Remove(line)`; the argument is the parameter itself, without conversion), an implicit conversion (`T` → `T?`). Reported: calculation and comparison, `++`/`--`/`+=`, `?:`, `??`, `if`/`switch`/loop, `throw`, every other call (a static helper, LINQ, `Trim()`, `Clear()`, `RemoveAll(…)`; `Add`-ing the parameter, `Remove`-ing an element read from the owner, removing the parameter from its own collection, from the event, or from a chain that passes through a static list or an indexer), string concatenation and `$"…"`, reading the record's existing value, a local variable, a member of an event field (`X.Y`), a static property or field (`DateTimeOffset.UtcNow`, `string.Empty`), an explicit conversion, a constructor with arguments, a collection expression (`[]`). Remedy: move the calculation to the rule and add the result to the event as a field. To turn it on: `dotnet_diagnostic.DW008.severity = warning` (or `error`) in `.editorconfig`, in the section of the folder you want. While it is off, the compiler never runs the analyzer; while it is on, the cost is about 1-2 ms in the largest test project. |
+| `DW008` | Warning, **off by default**. Non-mapping work in the body of an event's `Apply(...)` or `Create()`. Allowed: the event's own field or property, a constant (`const`, an enum value, `-1`, `nameof`), `null`, `default`; assigning these to a member of the record (`record.A = X`, `record.Inner.A = X`), a parameterless `new Entity { … }` made of these (including inner initializers), `Add(value)` / `Remove(value)` on the record's collection (`ICollection<T>`), removing the part parameter that the framework finds from another `Apply` parameter's collection (`Apply(KitOrder order, KitLine line) => order.Lines.Remove(line)`; the argument is the parameter itself, without conversion), an implicit conversion (`T` → `T?`), a list that maps the event's own list field by field (`Lines.Select(l => new KitLine { No = l.No, Qty = l.Qty }).ToList()` or `[.. Lines.Select(l => new KitLine { … })]`; each value a member of the lambda parameter or a constant). Reported: calculation and comparison, `++`/`--`/`+=`, `?:`, `??`, `if`/`switch`/loop, `throw`, every other call (a static helper, LINQ, `Trim()`, `Clear()`, `RemoveAll(…)`; `Add`-ing the parameter, `Remove`-ing an element read from the owner, removing the parameter from its own collection, from the event, or from a chain that passes through a static list or an indexer), string concatenation and `$"…"`, reading the record's existing value, a local variable, a member of an event field (`X.Y`), a static property or field (`DateTimeOffset.UtcNow`, `string.Empty`), an explicit conversion, a constructor with arguments, a collection expression (`[]`). Remedy: move the calculation to the rule and add the result to the event as a field. To turn it on: `dotnet_diagnostic.DW008.severity = warning` (or `error`) in `.editorconfig`, in the section of the folder you want. While it is off, the compiler never runs the analyzer; while it is on, the cost is about 1-2 ms in the largest test project. |
 | `DW009` | The event's `Create()` returns a part of a record (a type marked `[Owned]` or `[ComplexType]`): a part is not created on its own, the event changes the owner. An `Apply` parameter can be a part (the framework finds it from its owner); the analyzer reports only what it can prove: the marked part's `[PartKey]` field is missing in the event or has a different type (the name rule is the same as at startup: `{p}{K}`, `{P}{K}`, `{K}`); if the type is also used as a single property in its own assembly, it stays silent (a key is not used in a single part). The owner's id is checked by `DW002`/`DW003` if the owner is an `Apply` parameter. The analyzer does not see a part defined by fluent configuration (`OwnsMany`, `ComplexCollection`), the EF key in a separate table, an owner that is not a parameter, and a value-type part; the startup check catches them. |
 | `DW010` | The id contract does not give its own type (`struct CopyId : IId<GoodId, Guid>`): it compiles, but the framework does not count it as an id (address, JSON, and database conversion do not work). For every type, `partial` or not. |
 | `DW011` | A `partial` id type cannot be completed in the short form (the generator cannot write `From`/`ToString`): it is not a `readonly partial record struct`, the value is not a single parameter named `Value` in the primary constructor (`CourseId(Guid Value)`), the type that contains it is not `partial`, it is a file-local (`file`) type, or the contract is written with an alias (`using X = Deedwork.Core.IId<…>`; the generator looks for the name). Not reported on a type that writes `From` and `ToString` itself. |
-| `DW012` | Warning. At most 10 events from the input per command (`Decision.MaxEvents`). You change the threshold in the project with an MSBuild property (`<DeedworkAnalyzerMaxEvents>20</DeedworkAnalyzerMaxEvents>`); this is only the analyzer's threshold and is **independent** of the runtime limit on events per command (`Deedwork:MaxEventsPerCommand`, below in "Concurrency → Operations (PostgreSQL)"). Reported: more than ten events written explicitly into `Decision.Emit(…)` or `new Decision.Accepted(…)` (an array, a collection expression (a spread `..x` is not counted), a collection initializer); an event created in a loop over the command's input (`foreach`, `for`, `while`, `do`) or inside `Select`/`SelectMany`. Input: a parameter whose type is a command (`ICommand`, `ICommand<T>`), its members, a value derived from them through a chain (`Where`, `ToList`, `await` …), a local variable initialized or assigned with them, the variable of an outer loop, the lambda parameter of an outer projection (`cmd.Orders.SelectMany(o => o.Lines.Select(…))`). If the same member (method, property; including lambdas inside it) has no decision (`Decision.Emit` / `new Decision.Accepted`), it stays silent. A loop over loaded data (`course.Students.Select(…)`, a query result) is not reported: work that comes from data is done piece by piece with follow-up work (`Decision.FollowUp`, [Common mistakes and good practices](/best-practices)); the runtime limit counts it too. Limits: an event produced in a called helper, or a collection assigned to a field or property, is not tracked. Remedy: split the command or send fewer items in one call; if the count is at most 10 by proof, use a justified `#pragma warning disable DW012`. |
+| `DW012` | Warning. At most 10 events from the input per command (`Decision.MaxEvents`). You change the threshold in the project with an MSBuild property (`<DeedworkAnalyzerMaxEvents>20</DeedworkAnalyzerMaxEvents>`); this is only the analyzer's threshold and is **independent** of the runtime limit on events per command (`Deedwork:MaxEventsPerCommand`, below in "Concurrency → Operations (PostgreSQL)"). Reported: more than ten events written explicitly into `Decision.Emit(…)` or `new Decision.Accepted(…)` (an array, a collection expression (a spread `..x` is not counted), a collection initializer); an event created in a loop over the command's input (`foreach`, `for`, `while`, `do`) or inside `Select`/`SelectMany`. Input: a parameter whose type is a command (`ICommand`, `ICommand<T>`), its members, a value derived from them through a chain (`Where`, `ToList`, `await` …), a local variable initialized or assigned with them, the variable of an outer loop, the lambda parameter of an outer projection (`cmd.Orders.SelectMany(o => o.Lines.Select(…))`). A loop bounded by the command's `[Max(n)]` number (`for (var i = 0; i < cmd.Count; i++)` or `<=`; a constant start, step `i++`; or `foreach`, `Select`, `SelectMany` over `Enumerable.Range(0, cmd.Count)`) counts by its most rounds: if the member's events in total (those in the loop as many times as its rounds) do not exceed the threshold, it stays silent (with a `[Max(5)]` number input five events pass, `[Max(20)]` is reported; a `foreach` over an input list, and an `Enumerable.Range` whose count comes from the input in any other way, are still reported). If the same member (method, property; including lambdas inside it) has no decision (`Decision.Emit` / `new Decision.Accepted`), it stays silent. A loop over loaded data (`course.Students.Select(…)`, a query result) is not reported: work that comes from data is done piece by piece with follow-up work (`Decision.FollowUp`, [Common mistakes and good practices](/best-practices)); the runtime limit counts it too. Limits: an event produced in a called helper, or a collection assigned to a field or property, is not tracked. Remedy: split the command or send fewer items in one call; if the count is at most 10 by proof, use a justified `#pragma warning disable DW012`. |
 | `DW019` | Error (by default). `Decision.Reject("…")`, an unnamed rejection: the rule has no code, the screen and the API know the rejection only by its text, the catalog does not list it, and the scenario coverage check (`DW065`) and the book cannot see it. Remedy: define the rule in a static field and show it (`public static readonly Rule HasSeat = new("Course is full");` → `Decision.Reject(HasSeat)`). A project that writes unnamed rejections on purpose turns it off: `dotnet_diagnostic.DW019.severity = none` in `.editorconfig`, or a `#pragma` with its reason in place. |
 | `DW020` | `new Rule(…)` outside a field or property initializer and without a code: the code would be the name of the member it is defined in, through `[CallerMemberName]` (inside a method, the method's name, and every rule would have the same code). Remedy: move the rule to a static field or give the code (`new("…", Code: "has-seat")`). |
 | `DW021` | A static check definition is wrong: an attribute does not fit the field's type (`[Min]` on text), `[Pattern]` is outside the subset that works the same in JavaScript and .NET (the JavaScript translator and the core share the same source), two patterns on the same field, `[Min]` > `[Max]`, `[MinLength]` > `[MaxLength]`, a `[Check]` expression cannot be parsed or the types do not fit, the request type has no property for a constructor parameter. Before, in an application without screens, it showed only at the command's first request (with the error thrown again on every request). |
@@ -669,7 +825,7 @@ naming (`Id`, `{Type}Id`); if the key cannot be found statically, the analyzer s
 | `DW025` | Two named rules that a command can reject carry the same code (the same field name in two classes, or a hand-given `Code:`); the screen, the API, and telemetry tell a rejection apart by its code. The code of a rule defined in another assembly cannot be read at build time: startup catches that clash. |
 | `DW026` | A screen attribute is wrong: `[SystemOnly]`/`[Hidden]` on a command with `[Action]`, `[Creates]`, `[Task]`; on `[Page]`: a wrong id parameter, an id type not named `<Entity>Id`, a key with anything other than lowercase English letters or equal to a reserved address, `List` is not a list or its row has no id, the `RefreshWhile` condition cannot be parsed against the query's result; `[Action(On)]`: the command has no such id; `[Creates]`: the command takes the new record's id from the user; `[Pick]` is not a list, or its row has no id or title; `[SearchFirst]` on a list without `Search`; `[Secret]` on a non-text field. Those that depend on another assembly are checked at startup ([Screens standard, 8. Definition checks](/ui-standard#8-definition-checks-at-build-time-the-rest-at-startup)). |
 | `DW027` | A messaging attribute is wrong: `[Published]` on a non-event, with an invalid name or version, or a subject that is not a readable property of the event; `[Subscriber]` on an abstract class, without `IReceive<T>`, with a message without `[MessageType]`, with an invalid name, or with the `deedwork.` prefix; `[MessageType]` empty or longer than 200 characters; `[RespondsTo]`/`[Follows]` refer to an event that is not a publication. The registration check covers those tied to the module. |
-| `DW028` | An event or marker is wrong: more than one `Apply`/`Create`, a `Create` with parameters or not returning an object, `Apply`/`Create` touching an `[OutsideEvents]` table; `[EventName]` empty or its version less than 1; `[SystemOnly]` on a non-command; `[OutsideEvents]` without a justification. |
+| `DW028` | An event or marker is wrong: the event's effect interface (`ICreates<T>`, `IChanges<…>`) touches an `[OutsideEvents]` table; `[EventName]` empty or its version less than 1; `[SystemOnly]` on a non-command; `[OutsideEvents]` without a justification. |
 | `DW029` | The cases of DW026 that look at all of the build's `[Page]`s: the same entity key in the build, a `When` condition (if the detail is in this build), the id returned by a create command. A separate code: a diagnostic reported at the end of the build is not shown by the editor while typing; those that look at a single type (DW026) show immediately. |
 | `DW030` | Two events in the build are published with the same (name, version) (`[Published]`). A clash with an event in another assembly is caught by the registration check. |
 | `DW031` | Two events in the build have the same name (the name of an unmarked event is the type's name). `AddDeedworkCore` checks, at startup, the same name as an event in another module. |
@@ -711,7 +867,20 @@ naming (`Id`, `{Type}Id`); if the key cannot be found statically, the analyzer s
 | `DW068` | The record's title (`[Title]`) is in the wrong place: more than one `[Title]` in a record (a detail result or a list row); `[Title]` on an id, `[Hidden]`, `[Secret]` or list field. Not repeated at startup: if silenced, the model takes the first `[Title]` (only a display defect) ([Screens standard, 8. Definition checks](/ui-standard#8-definition-checks-at-build-time-the-rest-at-startup)). |
 | `DW069` | Information. A detail result of a query with `[Page]`, or a list row carrying an id field, has no `[Title]`, its first readable field's name ends in `Number`, `No`, `Code` or `Kod`, and the record has another readable text field: the page heading is probably a code. Fix: put `[Title]` on the readable field that names the record (for example `[Title] string FullName`); when the code is the record's name (for example an order's number), `[Title]` goes on that field. |
 | `DW070` | The book's rules file (`deedwork-rules.json`, in the project folder) is missing, stale or not needed. Only in a project with `<DeedworkSummaryFiles>true</DeedworkSummaryFiles>` (test and framework projects are exempt): the file holds the rules the assembly declares (code, sentence, label, the `texts.*.json` translations) and the rules of each command, and it is compared with the expected content at the end of the build (line end differences do not count); the message names the first differing rule or command. Fix: `dotnet build -p:DeedworkSummaryUpdate=true` (a project or the solution) writes the file; review the diff and commit it. In the IDE it shows only in a full analysis ([The book, 11. What changed](/book#11-what-changed)). |
-| `DWS001` | Suppressor (not a warning): the "unused parameter" (IDE0060) for the event's `Apply`/`Create` parameter is removed: the framework uses the parameter (it loads from the id in the event, protects the record's version; `order` in `Apply(KitOrder order, KitLine line)`). Only on the explicit `Apply`/`Create` of `IEvent` types; everywhere else the rule works |
+| `DW071` | A public method of the event has the shape of an effect (returns `void` and takes 1-3 parameters that are all records or parts; or takes no parameters and returns a record) but does not implement an effect interface (`ICreates<T>`, `IChanges<…>`): the framework finds the effect from the interface, not from the method's name, and never calls this method (the event is recorded, the record does not change). The code fix (one click in the IDE; in bulk: `dotnet format analyzers <solution> --diagnostics DW071 DW074 --severity error`) adds the interface to the base list (in place of `IEvent`) and removes `static`; if it is a helper, make it non-public. More than three parameters that are all records or parts is DW071 too: `Apply` takes at most three records or parts, split the event. A method with mixed parameters (a record and an `int`) is a helper and is allowed |
+| `DW072` | The event declares more than one `ICreates<T>` or more than one `IChanges<…>` (inherited ones included): an event creates at most one record and has a single `Apply`; split the event. In an assembly built without the analyzers, the run time stops with the same text too (once per event type) |
+| `DW073` | The effect interface's type argument is not a record (a class with a `DbSet` in a context or an id-typed key) or a part: a string, a collection, a .NET or EF Core type, a `[Keyless]` type. The framework's own table is allowed |
+| `DW074` | A concrete event does not declare its effect: it must carry `ICreates<T>`, `IChanges<…>` or `IChangesNothing` (an event that changes no record declares `IChangesNothing`); or `IChangesNothing` is combined with an effect interface. An abstract base is free. The code fix replaces `IEvent` with `IChangesNothing` |
+| `DW075` | The type of an event's field is a record or a part, or a collection of them (`List<T>`, an array, `IReadOnlyList<T>`, `IEnumerable<T>`, `ImmutableArray<T>`; `T?` is unwrapped): an event cannot carry a record's object. The event and the record would share the object; the event data is written to the event log after the effects ran, so a later event's change in the same command would also land in the earlier event's entry. Use a small data type for the event (`List<KitLineData>`); `Apply` maps it with `Select(l => new KitLine { … })`. The fields of a data type that is the event's field are not checked |
+| `DW076` | A `new` of a root record type in an `Apply` body (lambdas inside it included): a new root record comes only from `Create()` of `ICreates<T>`; `Apply` does not create a new root record. Let `Create()` of an event emitted before this one provide it; if the type is a part of its owner, mark it `[Part]`. A part's `new` is allowed. The run-time rejection (the record does not exist) stays |
+| `DW077` | A record marked `[Document]` (a document record) does not change its content once created: `Apply` writes a field that is not `[DocumentState]` of the document record or of its parts (any depth) (`=`, compound assignment, `??=`, `++`/`--`, an indexer assignment), or changes a part collection (`Add`, `Remove`, `Clear` of `ICollection<T>`). Root: a document record parameter, or a part parameter whose document record's id the event carries. `Create` and `[DocumentState]` fields are free. A correction is a new document record. A member of a document record (`[MemberOf]`) is locked with it: the content fields of the member and of its parts fall under the same rule. Limit: a write in a helper method that `Apply` calls, or to a part held in a local variable, is not seen (with DW008 on, the helper call is reported) |
+| `DW078` | The owner `T` of `[MemberOf<T>]` is not a root record with an id key (a part, a class that is not a record, or a record whose key is not an id type). For an owner whose key is set by fluent configuration the analyzer is silent; the startup check looks at the real model |
+| `DW079` | A member record has no single non-nullable field of the owner's id type (none, more than one, only a nullable `CartId?`), or the name on the marker does not match. If there is more than one field, name it on the marker: `[MemberOf<Cart>(nameof(CartId))]` |
+| `DW080` | `[MemberOf]` on a part: the marker goes only on a record with its own id; a part is already inside its owner |
+| `DW081` | A member declares more than one owner (`[MemberOf<A>, MemberOf<B>]`); a member has a single owner |
+| `DW082` | An event that creates a member with `Create` or takes it as an `Apply` parameter does not carry the id of every owner in the membership chain in a non-nullable field (for a two-level member, the direct owner and the topmost owner). The framework looks for the owner among the objects loaded by the event's ids and does not go to the database while saving; this also locks the owner's tag. The owner need not be an `Apply` parameter |
+| `DW083` | The membership chain is deeper than two levels (a member of a member of a member), or a cycle: a member may have members, but no deeper |
+| `DW084` | `Apply` assigns a member's owner id field: a member cannot change owner. To move it, write two events: one removes the member, one creates the new one |
 
 For a test type that breaks a rule on purpose, or a read that a rule does not rely on (DW005), suppress the warning with a narrow `#pragma warning disable DW00x` and write the reason next to it.
 

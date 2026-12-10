@@ -19,7 +19,7 @@ a feature written this way behaves the same on every surface.
 | Part | Shape | Rule of thumb |
 |---|---|---|
 | Command | `record X(...) : ICommand` or `: ICommand<TId>` (creation returns the new id) | Never takes the id of the record it creates. Single-field checks are attributes (`[Min]`, `[MaxLength]`, `[Pattern]`, `[Email]`), multi-field `[Check("End > Start", "...")]` |
-| Event | `record Xed(...) : IEvent` with `Create()` (new record) or `Apply(Entity e, ...)` (change) | Carries the non-nullable id of every record it creates or changes. `Create`/`Apply` only copy event fields: no computation |
+| Event | `record Xed(...) : ICreates<Entity>` with `Create()` (new record), `: IChanges<Entity, ...>` with `Apply(Entity e, ...)` (change), or `: IChangesNothing` | Carries the non-nullable id of every record it creates or changes. `Create`/`Apply` only copy event fields: no computation |
 | Rule | `static class XRule` with `public static readonly Rule Name = new("message");` and a pure `static Decision Decide(...)` | Reads only its arguments; returns `Decision.Emit(...)` or `Decision.Reject(Rule)`. Ids and time arrive as values |
 | Handler | `ICommandHandler<X>` / `ICommandHandler<X, TId>` over `CommandPipeline<TDb>` | Loads, gets a new id from `IIdProvider<TId>`, calls the rule, returns the decision. Never writes |
 | Query | `IQuery<T?>` + `IQueryHandler`; list `IListQuery<TRow>` + `IListQueryHandler` returning `Listing.Of(...)` | `AsNoTracking()`, project to an immutable record; caller picks page or cursor |
@@ -36,7 +36,7 @@ public record AddBook(
     [Label("Shelf")] ShelfId ShelfId,
     [Label("Title"), MaxLength(200)] string Title) : ICommand<BookId>;
 
-public record BookAdded(BookId BookId, ShelfId ShelfId, string Title) : IEvent
+public record BookAdded(BookId BookId, ShelfId ShelfId, string Title) : ICreates<Book>
 {
     public Book Create() => new() { BookId = BookId, ShelfId = ShelfId, Title = Title };
 }
@@ -70,7 +70,7 @@ public record LendBook(
     [Label("Borrower"), MaxLength(100)] string Borrower) : ICommand;
 
 [Published("BookLent", Subject = nameof(BookId))]
-public record BookLent(BookId BookId, string Borrower) : IEvent
+public record BookLent(BookId BookId, string Borrower) : IChanges<Book>
 {
     public void Apply(Book book) => book.Borrower = Borrower;
 }
@@ -128,10 +128,9 @@ name, `Conflict`, `Forbidden`); `ICommand<T>` returns `Outcome<T>.Ok` with `Valu
 
 ## Do
 
-- **Write only through events.** New record: the event's `Create()`. Change: the event's `Apply(record)`; the pipeline loads `Apply`'s
-  parameters from the ids in the event (two of one type: by parameter name, `Apply(Book from, Book to)` ↔ `FromBookId`, `ToBookId`).
-  `Apply`/`Create` may be `static` when they use none of the event's fields (`public static void Apply(Course c) => c.Status = Archived;`):
-  follow CA1822, never suppress it.
+- **Write only through events.** New record: the event's `Create()` (`: ICreates<Book>`). Change: the event's `Apply(record)`
+  (`: IChanges<Book>`); the pipeline loads `Apply`'s parameters from the ids in the event (two of one type: by parameter name,
+  `Apply(Book from, Book to)` ↔ `FromBookId`, `ToBookId`). An event that changes no record declares `: IChangesNothing`.
 - **Compute in the rule, carry the result in the event.** Counters, thresholds, order keys, `At + Lifetime`: the rule computes, the event
   has a field, `Apply` assigns it. The event log then shows what happened without replaying logic.
 - **Name every rejection.** `public static readonly Rule HasSeat = new("Course is full");` then `Decision.Reject(HasSeat)`; the code is the

@@ -47,9 +47,9 @@ For 20 students: the command + 3 steps (9 + 9 + 2 and "completed").
 ```csharp
 // 1. The user's command and event (unchanged)
 public record ArchiveCourse(CourseId CourseId) : ICommand;
-public record CourseArchived(CourseId CourseId) : IEvent
+public record CourseArchived(CourseId CourseId) : IChanges<Course>
 {
-    public static void Apply(Course course) => course.Status = CourseStatus.Archived;   // does not use the event's data: static
+    public void Apply(Course course) => course.Status = CourseStatus.Archived;
 }
 
 // 2. Follow-up work: only the system runs it, its name ends with "...Work"
@@ -57,7 +57,7 @@ public record CourseArchived(CourseId CourseId) : IEvent
 public record UnsubscribeStudentsWork(CourseId CourseId) : ICommand;
 
 // 3. The "completed" event: changes no record, writes the finishing moment into the course's history
-public record CourseArchivalCompleted(CourseId CourseId) : IEvent;
+public record CourseArchivalCompleted(CourseId CourseId) : IChangesNothing;
 
 public static class ArchiveCourseRule
 {
