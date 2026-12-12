@@ -1,6 +1,6 @@
 ---
 name: "deedwork-diagnostics"
-description: "Use when the build reports a Deedwork diagnostic (DW001-DW084) or the app stops with a Deedwork startup error. For each: what it wants, the right fix, and the wrong fix (usually suppressing it). Startup errors: CoreStartupException, ScreenModelException, MessagingStartupException, SchemaNotReadyException. Covers the core analyzers and the caching analyzers."
+description: "Use when the build reports a Deedwork diagnostic (DW001-DW085) or the app stops with a Deedwork startup error. For each: what it wants, the right fix, and the wrong fix (usually suppressing it). Startup errors: CoreStartupException, ScreenModelException, MessagingStartupException, SchemaNotReadyException. Covers the core analyzers and the caching analyzers."
 when_to_use: "Any error or warning whose id starts with DW, or a startup exception from the framework."
 metadata:
   author: "Deedwork"
@@ -113,6 +113,7 @@ only what the build cannot see (DI registrations, the EF model, settings).
 | `DW082` | Error | An event that creates or changes a member carries the id of every owner in the membership chain | Add the owner's id (non-nullable) to the event | Suppressing it (the save fails: the owner is not loaded) |
 | `DW083` | Error | A membership chain is at most two levels deep | Make the deepest type a record of its own, or a part of its owner | Suppressing it |
 | `DW084` | Error | `Apply` does not change a member's owner id | An event that removes the member and one that creates the new one | Suppressing it |
+| `DW085` | Error | `[RequestBudget(seconds)]` is on a command or a query (not a notice, not a `[SystemOnly]` command) and its value is greater than zero | A positive value on the command or query a user calls; remove it from notices and system-only commands (they run in the background and get no budget) | Suppressing it |
 
 ## Other codes
 
@@ -140,4 +141,4 @@ The message says what to do; do the fix it names.
 ## Read more
 
 - [Per code: the compiler's title, an example and the pages that document it](rules.md)
-- [Anatomy of a slice](https://deedwork.github.io/reference#anatomy-of-a-slice): the "Build-time checks" table (DW001-DW059 and DW061-DW084 in detail)
+- [Anatomy of a slice](https://deedwork.github.io/reference#anatomy-of-a-slice): the "Build-time checks" table (DW001-DW059 and DW061-DW085 in detail)

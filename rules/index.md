@@ -92,6 +92,7 @@ The help link the compiler shows next to a code opens its page here. The `deedwo
 | [DW082](/rules/DW082) | Error | The event does not carry the id of a member's owner |
 | [DW083](/rules/DW083) | Error | The membership chain is deeper than two levels |
 | [DW084](/rules/DW084) | Error | Apply changes a member's owner |
+| [DW085](/rules/DW085) | Error | Invalid request budget |
 
 ## Other codes
 

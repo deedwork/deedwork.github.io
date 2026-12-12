@@ -66,7 +66,7 @@ Deedwork.OpenTelemetry            OpenTelemetry connection (optional package): t
 Deedwork.Caching.Analyzers        inside the Deedwork.Caching package (not a separate package): the cache's analyzers (DW013-DW018, DW060) and the dependency generator; attached automatically to a project that references Deedwork.Caching
 Deedwork.Core.Analyzers           inside the Deedwork.Core package (not a separate package): build-time source generator: finds the command → event link and the events a command expects on rejection (generated table DeedworkTables; the catalog reads it),
                                   query → the records it reads (QueryReads; inference shared with the cache), the FindAsync catcher, members of id types (short form), command → named rule, API endpoints (ApiGenerator),
-                                  multi-language texts (TextsGenerator) and analyzers (DW001-DW084, except the cache's DW013-DW018 and DW060), the table of user flows (UserFlowGenerator)
+                                  multi-language texts (TextsGenerator) and analyzers (DW001-DW085, except the cache's DW013-DW018 and DW060), the table of user flows (UserFlowGenerator)
 Deedwork.Core.Web.DevTools        developer tools (optional): /_deedwork/catalog, /_deedwork/architecture (embedded ELK; the map of user flows is at
                                   ?userflow=), /_deedwork/chain (transaction chain), /_deedwork/book (the application's book); only in development and only from a local address
 Deedwork.DevTools.Abstractions    the contract for add-ons' contributions to the developer tools (ICatalogContributor: table, badge, link, entry; IDevToolsActions: action); references
@@ -251,7 +251,7 @@ a few milliseconds; while the file is rewritten, a few seconds (the application 
 ### Analyzers and generators
 
 `Deedwork.Core.Analyzers` collects "which events does this command produce" and "which commands does this subscriber run" at build time; the same
-analyzers catch `FindAsync` lookups ([Messaging: a record that is not found](/messaging#a-record-that-is-not-found-without-developer-work)) and perform the build-time checks (DW001-DW084, except the cache's DW013-DW018 and DW060).
+analyzers catch `FindAsync` lookups ([Messaging: a record that is not found](/messaging#a-record-that-is-not-found-without-developer-work)) and perform the build-time checks (DW001-DW085, except the cache's DW013-DW018 and DW060).
 
 #### Where the generated information is kept
 
@@ -275,7 +275,7 @@ the build does not add it a second time; you can delete it. To turn them off in 
 </PropertyGroup>
 ```
 
-In a project where you turn this off, the catalog says "not scanned", `FindAsync` is not caught, and the build-time checks (DW001-DW084) do not run. For this reason a
+In a project where you turn this off, the catalog says "not scanned", `FindAsync` is not caught, and the build-time checks (DW001-DW085) do not run. For this reason a
 hosted application whose handler, request, or database context is in such an assembly does not start (`CoreStartupException`, with the name of the assembly and
 what to look at; the messaging package also checks the assemblies of events, subscribers, and notices and reports through its own startup exception, and the caching package checks those of handlers and personalizers).
 The assemblies of the events that these assemblies' commands can emit are checked too (a shared assembly that holds only events included). The
@@ -494,6 +494,14 @@ attribute; you write no registration line: `[ExternalSource(TimeoutSeconds = 2)]
 (the order does not matter; the settings under `Deedwork:External:{Name}` override the attribute; the framework provides the `HttpClient` and its address). Details:
 [External data sources (Deedwork.External)](/external-sources). While an external source hangs,
 an unrelated command does not wait for it (tested).
+
+**Request budget (optional, off by default):** each read has its own timeout; to give the whole call a time limit, set
+`Deedwork:RequestBudget` (e.g. `00:00:03`) and the reserve `Deedwork:RequestBudgetReserve` (default `0.25`: the end part of the budget in which
+no outside read is made); for a single command or query `[RequestBudget(seconds)]` (checked at build time, DW085). The clock starts when the call
+enters the gate; no outside read starts after the work deadline, a started attempt is abandoned at it, and the result is today's "did not answer"
+(`Unavailable` in a command, 503). Database reads, saving and the commit are not cut; background work gets no budget. While it is off there is no
+extra work. Details and the cost (the work time should not be shorter than the source's timeout):
+[External data sources (Deedwork.External)](/external-sources).
 
 ### Records are keyed by id (the framework enforces this)
 
@@ -792,7 +800,7 @@ You can write them through the change tracker without a scope (`Add`, `Update`, 
 
 ### Build-time checks (analyzer, `Deedwork.Core.Analyzers`)
 
-DW001-DW004, DW006, DW009-DW011, DW019-DW031, DW033-DW037, DW039, DW040, DW042-DW047, DW049, DW050, DW052-DW059, DW061, DW062, DW066, DW068, and DW070-DW084 are errors; DW005, DW012, DW032, DW038, DW041, DW048, DW051, DW064, DW065, and DW067 are warnings;
+DW001-DW004, DW006, DW009-DW011, DW019-DW031, DW033-DW037, DW039, DW040, DW042-DW047, DW049, DW050, DW052-DW059, DW061, DW062, DW066, DW068, and DW070-DW085 are errors; DW005, DW012, DW032, DW038, DW041, DW048, DW051, DW064, DW065, and DW067 are warnings;
 DW007 and DW069 are information; DW008 and DW063 are warnings that are off by default (to turn them on, see below). The cache rules (DW013-DW018, DW060) are in the caching package's own analyzer ([Caching: analyzer and startup check](/caching#analyzer-and-startup-check)). The four generators that write the tables (command → event, query → records it reads, API endpoints, cache
 dependencies) run only at build time, not while typing in the IDE: they depend on the whole build, and they would run from scratch on every edit (the cost grows
 with the number of features; a test checks that they do not run in the IDE). What they produce is read only at runtime; code does not refer to it.
@@ -881,6 +889,7 @@ naming (`Id`, `{Type}Id`); if the key cannot be found statically, the analyzer s
 | `DW082` | An event that creates a member with `Create` or takes it as an `Apply` parameter does not carry the id of every owner in the membership chain in a non-nullable field (for a two-level member, the direct owner and the topmost owner). The framework looks for the owner among the objects loaded by the event's ids and does not go to the database while saving; this also locks the owner's tag. The owner need not be an `Apply` parameter |
 | `DW083` | The membership chain is deeper than two levels (a member of a member of a member), or a cycle: a member may have members, but no deeper |
 | `DW084` | `Apply` assigns a member's owner id field: a member cannot change owner. To move it, write two events: one removes the member, one creates the new one |
+| `DW085` | `[RequestBudget(seconds)]` is invalid: on a notice (notices are always handled in the background and get no budget), on a type that is not a command or a query, on a `[SystemOnly]` command, or its value is not greater than zero (zero, negative, NaN). One diagnostic per type, the first that matches in this order |
 
 For a test type that breaks a rule on purpose, or a read that a rule does not rely on (DW005), suppress the warning with a narrow `#pragma warning disable DW00x` and write the reason next to it.
 

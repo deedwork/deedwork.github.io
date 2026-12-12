@@ -508,6 +508,12 @@ example (wrong → right) where one line can show the rule, and the pages that d
 - Example: `public void Apply(CartLine line) => line.CartId = To;` → an event that removes the line and one that creates it in the other cart
 - Docs: [Build-time checks](https://deedwork.github.io/reference#build-time-checks-analyzer-deedworkcoreanalyzers)
 
+## DW085
+
+- Title: Invalid request budget
+- Example: `[RequestBudget(0)] record GetQuote(string Product) : IQuery<Quote?>` → `[RequestBudget(0.5)] record GetQuote(string Product) : IQuery<Quote?>`
+- Docs: [Build-time checks](https://deedwork.github.io/reference#build-time-checks-analyzer-deedworkcoreanalyzers)
+
 ## DWEXP001
 
 - Title: Remote messaging is experimental

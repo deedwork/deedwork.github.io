@@ -136,6 +136,9 @@ There is no HTTP helper package: the four rows above are written out explicitly 
   turns it into a result **in a command**: `Outcome.Unavailable(Service)` / `Outcome<T>.Unavailable` (the caller writes no `try/catch`). In a query
   it stays an exception (a query returns the value directly). The same on every surface: 503 on the screen and in the API, an `Unavailable(target)` edge in a user flow,
   transient in messaging (the inbox retries), `unavailable` in telemetry. The caller's cancellation is a cancellation, not "no response".
+  Exception: if the database commit itself ends with such an error (a timeout, a cancellation), whether the command was written is unknown (the commit
+  may have gone through and only the reply was lost): `Unavailable` is not returned; a "whether it was written is unknown" error
+  (`InvalidOperationException`, with the original error inside) goes to the caller, 500 on the screen and in the API. Saying "retry" could make a client open a second record.
 - **Injection:** `IExternalSource<TKey, TValue>` without a key, if the (TKey, TValue) pair belongs to a single source in the application. In an application with modules, the module takes **its own**
   source by name: `[FromKeyedServices("RateSource")] IExternalSource<string, Rate?>` (when another module's source with the same pair is added, the keyless injection is no longer available). The class itself
   cannot be requested (build error DW050): the framework's wrapper would be skipped.
@@ -152,8 +155,43 @@ There is no HTTP helper package: the four rows above are written out explicitly 
   ```
 - **Health (optional):** `services.AddHealthChecks().AddDeedworkExternalSources()`: `Degraded` if any source has an open circuit.
 - **Telemetry:** trace `deedwork.external.read`, metric `deedwork.external.read.duration`; attributes are source name, result (`ok`, `unavailable`, `error`,
-  `cancelled`, `forbidden`), reason (`transient`, `timeout`, `circuit_open`, `limit`), attempt count. No key value, no personal data
+  `cancelled`, `forbidden`), reason (`transient`, `timeout`, `circuit_open`, `limit`, `budget`), attempt count. No key value, no personal data
   ([Telemetry: name dictionary and rules](/telemetry)).
+
+## Request budget
+
+When a command or query makes several outside reads one after another, each read has its own timeout, but the call as a whole has no limit:
+two slow sources (2 s timeout, one retry) can stretch a command to 8 seconds. The request budget gives the whole gate call a time limit.
+It is **off** by default; while it is off nothing extra happens (the clock is not read, allocations do not change).
+
+- **Turning it on:** a general budget through the setting `Deedwork:RequestBudget` (e.g. `00:00:03`); for a single command or query
+  `[RequestBudget(seconds)]` (e.g. `[RequestBudget(1.5)]`; it turns the budget on for that type even when the general setting is off). The reserve
+  `Deedwork:RequestBudgetReserve` (default `0.25`) is the end part of the budget in which no outside read is made (it is left for saving and the
+  response). An invalid value stops startup. The attribute on a notice, on a type that is not a command or query, on a `[SystemOnly]` command
+  or with a value that is not greater than zero is a build error (DW085).
+- **The arithmetic:** the clock starts when the call enters the gate (the application's clock). Work deadline = entry + budget × (1 − reserve);
+  work time = budget × (1 − reserve). The budget is per gate call (one screen step can make several calls); a nested call inherits the outer
+  one's deadline, uses its own budget if that is shorter, and cannot extend it.
+- **What it does:** an outside read does not start after the work deadline (the source is not called); a started attempt waits for the shorter
+  of the source's timeout and the time left until the deadline; a retry is made only if a whole attempt (delay + timeout) fits. The result is
+  today's "did not answer": `Outcome.Unavailable` in a command, `ExternalServiceUnavailableException` in a query; 503 on screens and in the API,
+  the `Unavailable(target)` edge in a flow; reason `budget` in telemetry. If the source's own timeout is shorter or equal, the reason is
+  `timeout` as before.
+- **What it does not do:** it does not cut database reads, the rule, access checks, saving or the commit (if the budget has run out at saving
+  time, the command is still saved). It does not cut a source that blocks before returning a `Task`; abandoned work keeps running on the server
+  until it ends (holding its permit). In the cache, a request that joins another request's read waits without being limited by its own time
+  left; if the leader's read is cut by its budget, the joined request reads by itself. "Nothing was written" holds only for that gate call: a
+  nested command may have been saved separately.
+- **Circuit breaker:** a budget cut is not the source's fault and is not counted while the circuit is closed. **The cost:** if the work time
+  is shorter than the source's timeout, every attempt of a broken source is cut by the budget and its circuit never opens. The application warns
+  about this once, when the source is first used, not at startup (8003, with the shortest work time and its owner); keep the work time longer
+  than the source's timeout. In the half-open state every outcome other than success (a budget cut, a full limit, the caller's cancellation)
+  counts as a failure: the circuit stays open, only a successful attempt closes it.
+- **No budget in the background:** the inbox, notice intake, batch items, seed data and scenario tests (while `RunAs.Active`) get no deadline,
+  the attribute is ignored; inside a user request, a scope opened with `RunAs.Begin` lifts the budget for its duration. A hosted service that
+  calls `IApp` without opening `RunAs` gets the general budget.
+- **Together with the ASP.NET timeout:** keep the Deedwork budget shorter than ASP.NET's request timeout; the timeout of an attributed type's
+  endpoint should also be longer than the attribute's budget. ASP.NET's cancellation counts as `Cancelled` at the gate.
 
 ## Build-time checks
 

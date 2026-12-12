@@ -3,6 +3,31 @@
 Release notes for the framework, newest first. Each release has: **Changed** (visible to consumers; breaking changes are marked), **New**, **Fixed**,
 **Schema** (changes to the framework's tables that need a migration, and a data step where needed), **Internal**. All packages are released with a single version.
 
+- **v0.101.0 — the request budget; fixes for a connection lost during commit and for the circuit breaker (not released yet):**
+  - **New (request budget):** a total time for the outside reads of a gate call: the setting `Deedwork:RequestBudget`
+    and the reserve `Deedwork:RequestBudgetReserve` (default `0.25`), for a single command or query `[RequestBudget(seconds)]` (build error DW085:
+    on a notice, on a type that is not a command or query, on a `[SystemOnly]` command, with a value that is not greater than zero). The clock
+    starts when the call enters the gate; no outside read starts after the work deadline, an attempt's wait is shortened to the deadline, and a
+    retry is made only if it fits whole; the result is today's "did not answer" (`Unavailable`, 503), with the new telemetry reason `budget`
+    (external source telemetry version 1.1.0) and the logs 8002 and 8003. Database reads, saving and the commit are not cut; background work
+    gets no budget; in the cache, if the leader's read is cut by its budget, the joined request reads by itself. Off by default; while it is off
+    the allocations of the gate and of outside reads are the same. Details: docs/en/external-sources.md.
+  - **Fix (the external source's circuit breaker):** in the half-open state, when the read that took the trial permit ended because the limit
+    was full or the caller gave up, Polly counted it as a success and closed the circuit: traffic came back before the source had recovered. Now
+    in the half-open state every outcome other than success counts as a failure and the circuit stays open; only a successful attempt closes it.
+  - **Fix:** if the database commit itself ends with a timeout or cancellation exception, the single gate no longer answers "unavailable, retry"
+    (`Unavailable`, 503): whether the command was written is unknown (the commit may have gone through and only the reply was lost), and a client
+    that retried could open a second record. The error goes to the caller as "whether it was written is unknown" (`InvalidOperationException`, with
+    the original error inside; 500 on the screen and in the API). A timeout before the commit rolls the transaction back, and `Unavailable` stays.
+    The PostgreSQL and SQLite drivers wrap these exceptions in their own error types at commit (a real connection loss already gave 500; test
+    `CommitConnectionLossTests`, on PostgreSQL by ending the session on the server); the gap was other drivers and the application's own database
+    hooks. No extra work on a successful command (budgets unchanged).
+  - **Internal:** large methods were split, with the same behavior: the messaging steps of the operation chain (reading, building the steps,
+    the audit links), the handlers of the screen, user flow and developer tools endpoints are named methods (a flow submit goes to a
+    separate handler per trigger), and the startup builders of the screen model, the id model, the static checks and the cache type check.
+    17 lines left the complexity and coupling baseline. The ASP.NET display name of a screen endpoint now ends with the handler's name
+    (e.g. `… => ListRoute`); the address, the binding and the OpenAPI document did not change.
+
 - **v0.100.0 — events declare their effect in their type; part, member and document record markers; the code layout page (released):**
   - **Changed (breaking, broad; an event's effect through interfaces):** every concrete event says in its type what it does to records:
     `ICreates<T>` (the framework calls `Create()` once and adds the new record it returns), `IChanges<T1>`, `IChanges<T1,T2>` or

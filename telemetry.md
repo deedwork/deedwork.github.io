@@ -275,12 +275,12 @@ and in the `deedwork.query.unavailable` log event the service is `audit`. Usage:
 ## External sources package
 
 `Deedwork.External` writes with its own source and meter (`Deedwork.External`, telemetry version
-`DeedworkExternalTelemetry.Version`, currently 1.0.0). The definition is `DeedworkExternalTelemetry.All`; `AddDeedworkExternalSource` registers it, the OpenTelemetry setup reads the names
+`DeedworkExternalTelemetry.Version`, currently 1.1.0; 1.1.0 added the reason `budget`). The definition is `DeedworkExternalTelemetry.All`; `AddDeedworkExternalSource` registers it, the OpenTelemetry setup reads the names
 from there. Polly's own metrics (`resilience.polly.*`) are not emitted: the trace and the metric below are the only source.
 
 | Name | Type | When | Tags |
 |---|---|---|---|
-| `deedwork.external.read` | Trace (`Client`; the display name carries the source's name, `deedwork.external.read address-validation`) | Each read through the framework's wrapper (including the authorization of the records read in the slice, the attempts and the waits); in a command, under the `decide` stage | `deedwork.external.source` (the name in the registration), `deedwork.outcome` (`ok` / `unavailable` / `forbidden` / `cancelled` / `error`), `deedwork.external.reason` (only for `unavailable`: `transient` / `timeout` / `circuit_open` / `limit`), `deedwork.external.attempts`. The status is `Error` only for `error` |
+| `deedwork.external.read` | Trace (`Client`; the display name carries the source's name, `deedwork.external.read address-validation`) | Each read through the framework's wrapper (including the authorization of the records read in the slice, the attempts and the waits); in a command, under the `decide` stage | `deedwork.external.source` (the name in the registration), `deedwork.outcome` (`ok` / `unavailable` / `forbidden` / `cancelled` / `error`), `deedwork.external.reason` (only for `unavailable`: `transient` / `timeout` / `circuit_open` / `limit` / `budget`), `deedwork.external.attempts`. The status is `Error` only for `error` |
 | `deedwork.external.read.duration` | Histogram (s) | Same | `deedwork.external.source`, `deedwork.outcome`, `deedwork.external.reason` |
 
 The key's value, the query text, the address and personal data are not written. Log category `Deedwork.External`:
@@ -288,6 +288,8 @@ The key's value, the query text, the address and personal data are not written. 
 | Number | Level | When | Fields |
 |---|---|---|---|
 | 8001 | Debug | A read that was abandoned after timing out (or after the caller gave up) later ended with an error (the error is only logged here; the read's trace had already ended) | `Source`, `ErrorType` |
+| 8002 | Debug | A read was stopped by the request budget (the work deadline had passed, or the attempt was cut at it; once per read). Reason `budget`: not the source's fault | `Source`, `ElapsedMs`, `RemainingMs` |
+| 8003 | Warning | The request budget's work time is shorter than the source's timeout: every attempt of a broken source is cut by the budget and its circuit does not open. Once, when the source is first used, with the shortest work time | `Source`, `TimeoutMs`, `Owner`, `WorkTimeMs` |
 
 Optional health check: `services.AddHealthChecks().AddDeedworkExternalSources()` (`deedwork.external`): `Degraded` if any source has an open circuit,
 with the names of the sources in the description.
