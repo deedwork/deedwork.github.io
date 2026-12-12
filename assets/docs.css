@@ -96,6 +96,20 @@ html { scroll-padding-top: calc(var(--nav) + var(--s-5)); }
 .doc__crumb { font-size: var(--t-small); margin-bottom: var(--s-3); }
 .doc__crumb a::before { content: "\2190\00a0"; }
 
+/* the pager: previous and next page of the reading order, at the end of every page on it (written by the layout) */
+.doc .doc-pager { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-4); margin-top: var(--s-8);
+  padding-top: var(--s-6); border-top: 1px solid var(--line); }
+.doc .doc-pager a.doc-pager__link { display: flex; flex-direction: column; gap: 2px; padding: 14px 18px; border-radius: var(--r-md);
+  box-shadow: inset 0 0 0 1px var(--line); text-decoration: none; color: var(--p-ink); background: none; }
+.doc .doc-pager a.doc-pager__link:hover { box-shadow: inset 0 0 0 1px var(--line-strong); background: var(--p-surface); }
+.doc-pager__link--next { grid-column: 2; text-align: right; }
+.doc-pager__dir { font-size: var(--t-small); color: var(--p-muted); }
+.doc-pager__dir::before { content: "\2190\00a0"; }
+.doc-pager__link--next .doc-pager__dir::before { content: none; }
+.doc-pager__link--next .doc-pager__dir::after { content: "\00a0\2192"; }
+.doc-pager__title { font: 500 17px/1.35 var(--font-display); }
+@media (max-width: 639px) { .doc .doc-pager { grid-template-columns: minmax(0, 1fr); } .doc-pager__link--next { grid-column: 1; } }
+
 /* links: soot with an olive underline and a pale lime fill on hover; lime on soot when dark */
 .doc a:not(.h-anchor) { color: var(--d-link); text-decoration: underline; text-decoration-color: var(--d-link-line); text-decoration-thickness: 1px; text-underline-offset: 3px; }
 .doc a:not(.h-anchor):hover { text-decoration-color: currentColor; text-decoration-thickness: 2px; }

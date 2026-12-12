@@ -4,7 +4,7 @@
         <a class="nav__logo" href="/"><span class="mark mark--initial" aria-hidden="true">D</span>Deedwork</a>
         <nav class="nav__links" aria-label="Documentation">
 {%- for link in links -%}{%- assign l = link | split: "|" -%}
-          <div class="nav__item"><a class="nav__link" href="{{ l[0] }}"{% if here == l[0] or section == l[0] %} aria-current="page"{% endif %}>{{ l[1] }}</a></div>
+          <div class="nav__item"><a class="nav__link" href="{{ l[0] }}"{% if key == l[2] %} aria-current="page"{% endif %}>{{ l[1] }}</a></div>
 {%- endfor %}
         </nav>
         <div class="nav__actions">

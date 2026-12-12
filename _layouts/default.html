@@ -1,7 +1,13 @@
 <!DOCTYPE html>
 {%- assign here = page.url | remove: ".html" -%}
 {%- assign section = here | slice: 0, 7 -%}
-{%- assign links = "/overview|Overview,/getting-started|Getting started,/reference|Reference,/book|Book,/rules/|Rules,/ai|AI agents" | split: "," -%}
+{%- assign links = "/overview|Overview|overview,/getting-started|Getting started|getting-started,/overview#reading-order|Guides|guides,/reference|Reference|reference,/rules/|Rules|rules,/ai|AI agents|ai" | split: "," -%}
+{%- comment -%} The reading order (address|title|menu section), written when the site is built: the pager at the end of a page, the Guides crumb and the menu's current section come from it. {%- endcomment -%}
+{%- assign reading = "/|Home|home,/overview|Overview|overview,/getting-started|Getting started|getting-started,/code-layout|Code layout|guides,/ui-standard|Screens|guides,/providers|Database providers|guides,/messaging|Messaging|guides,/caching|Caching|guides,/external-sources|External data sources|guides,/read-trail|Read trail|guides,/telemetry|Telemetry|guides,/best-practices|Common mistakes|guides,/book|The application's book|guides,/ai|Build with AI agents|ai,/reference|Reference|reference,/rules/|Rules|rules,/changelog|Changelog|changelog" | split: "," -%}
+{%- assign at = -1 -%}
+{%- assign key = "" -%}
+{%- for r in reading -%}{%- assign rp = r | split: "|" -%}{%- if rp[0] == here -%}{%- assign at = forloop.index0 -%}{%- assign key = rp[2] -%}{%- endif -%}{%- endfor -%}
+{%- if section == "/rules/" -%}{%- assign key = "rules" -%}{%- endif -%}
 {%- comment -%} Heading links (h2 to h4): <h2 id="x">Title</h2> becomes <h2 id="x">Title<a class="h-anchor" href="#x" ...></a></h2>; h2 titles make the contents. {%- endcomment -%}
 {%- assign body = content -%}
 {%- assign toc = "" -%}
@@ -39,6 +45,8 @@
       <main id="content" class="doc">
 {%- if section == "/rules/" and here != "/rules/" %}
         <p class="doc__crumb"><a href="/rules/">Rules</a></p>
+{%- elsif key == "guides" %}
+        <p class="doc__crumb"><a href="/overview#reading-order">Guides</a></p>
 {%- endif -%}
 {%- if show_toc -%}
   {%- assign h1 = body | split: '</h1>' -%}
@@ -49,6 +57,18 @@
   {%- else -%}{{ body }}{%- endif -%}
 {%- else %}
         {{ body }}
+{%- endif %}
+{%- if at >= 0 -%}
+  {%- assign pi = at | minus: 1 -%}
+  {%- assign ni = at | plus: 1 %}
+        <nav class="doc-pager" aria-label="Reading order">
+  {%- if at > 0 -%}{%- assign p = reading[pi] | split: "|" %}
+          <a class="doc-pager__link doc-pager__link--prev" href="{{ p[0] }}" rel="prev"><span class="doc-pager__dir">Previous</span><span class="doc-pager__title">{{ p[1] }}</span></a>
+  {%- endif -%}
+  {%- if ni < reading.size -%}{%- assign n = reading[ni] | split: "|" %}
+          <a class="doc-pager__link doc-pager__link--next" href="{{ n[0] }}" rel="next"><span class="doc-pager__dir">Next</span><span class="doc-pager__title">{{ n[1] }}</span></a>
+  {%- endif %}
+        </nav>
 {%- endif %}
       </main>
 {%- if show_toc %}
@@ -62,7 +82,7 @@
             <a class="nav__logo" href="/"><span class="mark mark--initial" aria-hidden="true">D</span>Deedwork</a>
             <p class="footer__lede">Event-based .NET framework</p>
           </div>
-          <div class="span-2 footer__col"><h3>Docs</h3><ul><li><a href="/overview">Overview</a></li><li><a href="/getting-started">Getting started</a></li><li><a href="/reference">Reference</a></li><li><a href="/book">Book</a></li></ul></div>
+          <div class="span-2 footer__col"><h3>Docs</h3><ul><li><a href="/overview">Overview</a></li><li><a href="/getting-started">Getting started</a></li><li><a href="/overview#reading-order">Guides</a></li><li><a href="/reference">Reference</a></li><li><a href="/book">Book</a></li></ul></div>
           <div class="span-2 footer__col"><h3>Analyzers</h3><ul><li><a href="/rules/">Rule pages</a></li><li><a href="/overview#diagnostics">Diagnostics</a></li></ul></div>
           <div class="span-2 footer__col"><h3>Packages</h3><ul><li><a href="/#packages">All packages</a></li><li><a href="/ai">AI agents</a></li><li><a href="/changelog">Changelog</a></li></ul></div>
           <div class="span-2 footer__col"><h3>Questions</h3><ul><li><a href="/#faq">Answers</a></li><li><a href="https://github.com/deedwork/deedwork.github.io/issues">Issues</a></li><li><a href="/SECURITY">Security</a></li><li><a href="/license">License</a></li></ul></div>

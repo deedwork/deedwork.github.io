@@ -1,16 +1,11 @@
 # Getting started
 
-Deedwork is an event-based application framework for .NET 10; the [Overview](/overview) explains the model. Below: the smallest working
-application, then a table of where to read next. The [Reference](/reference) has the details.
+The smallest working application, step by step: the project from the packages, a first module, running it; then a table of where to read
+next by need. The [Overview](/overview) explains the model; the [Reference](/reference) has the details.
 
 **Working with an agent?** Install the Claude Code plugin and add the project instructions
 ([Build with AI agents](/ai#set-up-claude-code); other tools: [AGENTS.md](/ai#other-tools)), then ask the agent to build the application
 below. Have it run `dotnet build` and `dotnet run` from the command line: it prints the same output as in [section 3](#3-running-it) (the ids are new on every run).
-
-```bash
-claude plugin marketplace add deedwork/deedwork.github.io
-claude plugin install deedwork@deedwork --scope project
-```
 
 ## 1. The project (from the packages)
 

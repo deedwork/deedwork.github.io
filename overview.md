@@ -7,8 +7,7 @@ build time.
 
 ## Installation
 
-The packages are on NuGet; all ship with the same version and depend on each other with an exact version, so use them at the same
-version. The smallest application takes the core, a database provider and EF Core's matching provider:
+The packages are on NuGet. The smallest application takes the core, a database provider and EF Core's matching provider:
 
 ```bash
 dotnet add package Deedwork.Core
@@ -45,6 +44,9 @@ A first application step by step: [Getting started](/getting-started); then what
 | `Deedwork.Core.Web.BrowserTesting` | Browser tests (Playwright, an installed Chrome) |
 | `Deedwork.Messaging.Testing` | Messaging tests: delivery and inbox rounds without waiting for the background loop |
 
+All packages ship with the same version and depend on each other with an exact version, so use them at the same version. Signing and
+strong names: [Reference: No strong names](/reference#no-strong-names).
+
 ## Diagnostics
 
 Every build warning and error (`DW001` …) has its own page: what it asks for, the right fix and the wrong one. The compiler's help
@@ -52,29 +54,22 @@ link goes there, for example <https://deedwork.github.io/rules/DW001>.
 
 ## Claude Code plugin
 
-The skill documents for AI coding tools come as a Claude Code plugin; in a project that uses Deedwork, each developer installs it once:
+The skill documents for AI coding tools come as a Claude Code plugin; in a project that uses Deedwork, each developer installs it once. The
+install commands, team setup, the lines for the project's `CLAUDE.md`, reviewing the agent's work, versions and other tools (Cursor, Codex):
+[Build with AI agents](/ai#set-up-claude-code).
 
-```bash
-claude plugin marketplace add deedwork/deedwork.github.io
-claude plugin install deedwork@deedwork --scope project
-```
+## Reading order
 
-Team setup, the lines for the project's `CLAUDE.md`, reviewing the agent's work, versions and other tools (Cursor, Codex):
-[Build with AI agents](/ai).
+The pages in the order to read them; each page ends with a link to the next one.
 
-## No strong names
-
-The packages are not author-signed; nuget.org adds its own repository signature to every package it hosts. The assemblies have no strong
-name, which modern .NET does not require. Sibling packages access each other's internal members. Internal members are not a security
-boundary: any assembly with an allowed name can call them, and they can change between versions without notice.
-
-## Other pages
-
-- [Reference](/reference): anatomy of a slice, running commands and queries, the API, multiple languages, concurrency, batch jobs, the diagnostics table
-- [Build with AI agents](/ai): the Claude Code plugin, the project instructions, reviewing the agent's work, and the skills for other tools
-- [Rules](https://deedwork.github.io/rules/): a page for every build-time check; [The application's book](/book) and
-  [the sample application's book](/sample-book/en/)
-- [Getting started](/getting-started), [Code layout](/code-layout), [Database providers](/providers), [Common mistakes and good practices](/best-practices)
-- [Screens](/ui-standard), [Messaging](/messaging), [Caching](/caching), [Read trail](/read-trail),
-  [External data sources](/external-sources), [Telemetry](/telemetry)
-- [Changelog](/changelog), [Security](/SECURITY), [License](/license)
+1. [Getting started](/getting-started): the smallest working application, then a table of where to read next by need.
+2. [Code layout](/code-layout): what goes where: events, the decision, parts, member and document records.
+3. The guides, one topic each: [Screens](/ui-standard), [Database providers](/providers), [Messaging](/messaging),
+   [Caching](/caching), [External data sources](/external-sources), [Read trail](/read-trail), [Telemetry](/telemetry),
+   [Common mistakes and good practices](/best-practices), [The application's book](/book) (read one:
+   [the sample application's book](/sample-book/en/)).
+4. [Build with AI agents](/ai): the Claude Code plugin, the project instructions, reviewing the agent's work, and the skills for other tools.
+5. [Reference](/reference): anatomy of a slice, running commands and queries, the API, multiple languages, concurrency, batch jobs,
+   the diagnostics table.
+6. [Rules](https://deedwork.github.io/rules/): a page for every build-time check.
+7. [Changelog](/changelog); also [Security](/SECURITY) and [License](/license).

@@ -1,11 +1,10 @@
 # Reference
 
-The detailed reference of Deedwork, an event-based application framework for .NET 10 inspired by the dynamic consistency boundary (DCB) pattern;
-the [Overview](/overview) explains the model. Code is organised as vertical slices with a functional core and an imperative shell; screens are
-generated from commands and queries (htmx + Razor on the server).
+Every part of the framework in detail, one topic per section; the [Overview](/overview) explains the model. Code is organised as
+vertical slices with a functional core and an imperative shell; screens are generated from commands and queries (htmx + Razor on the server).
 
-**If you are just starting:** [Getting started](/getting-started) (the smallest working application, installing from a package, and the reading order), then [Code layout](/code-layout) (what goes where: events, the decision, parts, member and document records).
-Provider differences: [Database providers: SQLite and PostgreSQL](/providers); release notes: [Changelog](/changelog).
+**If you are just starting:** read the pages in the [reading order](/overview#reading-order), from Getting started; this page is its
+reference step.
 
 Packages (NuGet) and what each contains:
 
@@ -674,15 +673,7 @@ A record with its own id and table that belongs to an owner (the lines of a cart
 - **Cost:** only in a command that changes a member: one `UPDATE` of the owner (and one read if the slice did not load the owner). A model
   without members does no extra work.
 
-Part, member or independent record:
-
-| | Part | Member record | Independent record |
-|---|---|---|---|
-| Marker | `[Part]` (not needed with an EF attribute or `[PartKey]`) | `[MemberOf<TOwner>]` | none |
-| Id and table | No id; inside the owner or in a table tied to the owner | Its own id and table; holds the owner's id in a field | Its own id and table |
-| What the event carries | The owner's id (for a list part, the line's key too) | Its own id and the id of every owner in the membership chain | Its own id |
-| The owner's version | Increases when a part is added, changed or removed | Increases when a member is added, really changed or removed | Does not change |
-| When | Data that is born and changes together, in small numbers | Belongs to the owner but is read on its own or is numerous | Has a life of its own |
+Part, member or independent record, side by side: the table in [Code layout](/code-layout#6-part-member-or-independent-record).
 
 ### Document records
 
@@ -1423,17 +1414,6 @@ versions without notice.
 ## AI tools
 
 Setting up Claude Code or another coding agent, what the agent knows and when, the correctness loop, the lines for the project's
-`CLAUDE.md`, how to review the agent's work, and the plugin's versions: [Build with AI agents](/ai). The skill documents, for
-reference (in English: only the agent reads them; in the public repository `deedwork/deedwork.github.io`, folder `ai/deedwork`):
-
-| Skill | When |
-|---|---|
-| `deedwork-feature` | A new command, query, rule, event (vertical slice) |
-| `deedwork-screens` | Screen attributes, action, form, picker, task, flow |
-| `deedwork-messaging` | Messaging between modules and with external systems |
-| `deedwork-long-work` | Follow-up work, timed follow-up work, batch |
-| `deedwork-data` | Id, record, context, migration, "no values are generated in the database" |
-| `deedwork-caching` | Caching a query result |
-| `deedwork-testing` | Tests, and scenarios: the book's verified examples |
-| `deedwork-diagnostics` | Every DW diagnostic (what it asks, the right and the wrong fix) and startup errors |
-| `deedwork-model` | What is in the project: the catalog (a model file or the running application) |
+`CLAUDE.md`, how to review the agent's work, and the plugin's versions: [Build with AI agents](/ai). The skill documents (in
+English: only the agent reads them; in the public repository `deedwork/deedwork.github.io`, folder `ai/deedwork`), one per task, are listed
+there too: [What the agent gets](/ai#what-the-agent-gets).
