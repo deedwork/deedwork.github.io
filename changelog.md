@@ -3,7 +3,7 @@
 Release notes for the framework, newest first. Each release has: **Changed** (visible to consumers; breaking changes are marked), **New**, **Fixed**,
 **Schema** (changes to the framework's tables that need a migration, and a data step where needed), **Internal**. All packages are released with a single version.
 
-## v0.101.0 — the request budget; fixes for a connection lost during commit and for the circuit breaker (not released yet) {#v0-101-0}
+## v0.101.0 — the request budget; fixes for a connection lost during commit and for the circuit breaker (released) {#v0-101-0}
 
 - **New (request budget):** a total time for the outside reads of a gate call: the setting `Deedwork:RequestBudget`
   and the reserve `Deedwork:RequestBudgetReserve` (default `0.25`), for a single command or query `[RequestBudget(seconds)]` (build error DW085:
