@@ -22,6 +22,12 @@ Release notes for the framework, newest first. Each release has: **Changed** (vi
     - The budget tests went down to the new values; the notice test's reference is now compiled and parameterized like the handler's query
       (before, it was LINQ with the sender and the source as constants, and the framework's share looked ~0.6 KB larger per query); the compiled
       query has its own relative test. Four lines of the coupling baseline went down (no new line).
+    - The inbox processor's loop: the round's query (the open rows that are due; once per round, including the variant filtered to one
+      subscriber for follow-up work) 21,520 instead of 38,032 bytes, and the "was it processed" read 12,208 instead of 25,384 bytes, both compiled
+      queries (the SQL is the same: the filter carries the open statuses, the partial index is chosen). The lease and writing the result are bulk
+      updates (`ExecuteUpdate`): EF Core 10 cannot turn them into a compiled query, so they stay LINQ (the lease is 34,080 bytes per message).
+      Two new relative tests: an empty round allocates at most 2 KB more than running the same compiled query directly (going back to LINQ
+      makes a ~18 KB difference), and the status read allocates at least 8 KB less than its LINQ form.
 
 ## v0.101.0 — the request budget; fixes for a connection lost during commit and for the circuit breaker (released) {#v0-101-0}
 
