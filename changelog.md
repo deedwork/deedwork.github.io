@@ -3,6 +3,26 @@
 Release notes for the framework, newest first. Each release has: **Changed** (visible to consumers; breaking changes are marked), **New**, **Fixed**,
 **Schema** (changes to the framework's tables that need a migration, and a data step where needed), **Internal**. All packages are released with a single version.
 
+- **After 0.101.0 (not released yet):**
+  - **Internal (memory allocated while handling messages):** the behavior is the same; only the memory allocated per request or message went
+    down (measured in Release, macOS):
+    - The HTTP incoming message endpoint (and the webhook endpoint): the body is read straight into its own array at the declared length (the
+      16 KB read buffer opened for every request and the copy are gone; a body with no declared length, or longer than declared, is read in
+      pooled chunks, with the same limit on every path), and the envelope is parsed from the bytes without turning the body into text first
+      (bytes that are not UTF-8 take the text path as before: an invalid sequence becomes U+FFFD). The endpoint's share per request:
+      19,360 → 1,808 bytes.
+    - An incoming notice (the gate and the ready-made handler): the receipt query, which runs twice per notice, became a compiled query (the
+      technique of the core's hot queries; 22,336 → 10,896 bytes per query) and captures two fields of the envelope instead of the envelope; the
+      identity object of a system identity (`ClaimsPrincipal`) is built only when it is read (once per scope, the same object on every read; the
+      single gate's system identity check and the event record's "who caused it" now read the name without building it); the list of listening
+      subscribers is built once at startup; the permission check has no LINQ. Total allocation per notice: 122,904 → 96,112 bytes (database work
+      included); the framework's share above a reference that does the same database work directly: ~4.7 KB → 2,056 bytes.
+    - Local delivery (a notice between modules): 2,016 → 1,272 bytes per send (the identity object saving; the same scope is used on the inbox's
+      and the batch's paths that run with a system identity, which were not measured separately).
+    - The budget tests went down to the new values; the notice test's reference is now compiled and parameterized like the handler's query
+      (before, it was LINQ with the sender and the source as constants, and the framework's share looked ~0.6 KB larger per query); the compiled
+      query has its own relative test. Four lines of the coupling baseline went down (no new line).
+
 ## v0.101.0 — the request budget; fixes for a connection lost during commit and for the circuit breaker (released) {#v0-101-0}
 
 - **New (request budget):** a total time for the outside reads of a gate call: the setting `Deedwork:RequestBudget`
