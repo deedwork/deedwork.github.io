@@ -26,6 +26,7 @@ A first application step by step: [Getting started](/getting-started); then what
 | `Deedwork.Core.PostgreSql` | PostgreSQL support (including the append condition's lock) |
 | `Deedwork.Core.Http` | ASP.NET Core connection: the request's user, per-request authorization, health checks |
 | `Deedwork.Core.Web` | Screens generated from commands and queries (htmx, Razor on the server) |
+| `Deedwork.Ui` | The screens' decisions, without addresses or HTML; `Deedwork.Core.Web` brings it along, another renderer calls the same decisions |
 | `Deedwork.Core.Web.DevTools` | Developer tools: catalog, architecture diagram (development only) |
 | `Deedwork.DevTools.Abstractions` | The contract through which add-ons contribute to the developer tools |
 | `Deedwork.Api` | HTTP API for commands and queries (with OpenAPI) |
@@ -42,6 +43,7 @@ A first application step by step: [Getting started](/getting-started); then what
 | `Deedwork.Core.Testing` | Test helpers: the real application on a temporary database |
 | `Deedwork.Core.Web.Testing` | Screen tests: the web application in process |
 | `Deedwork.Core.Web.BrowserTesting` | Browser tests (Playwright, an installed Chrome) |
+| `Deedwork.Ui.Testing` | A test kit for anyone writing a screen renderer: renderer-independent checks |
 | `Deedwork.Messaging.Testing` | Messaging tests: delivery and inbox rounds without waiting for the background loop |
 
 All packages ship with the same version and depend on each other with an exact version, so use them at the same version. Signing and

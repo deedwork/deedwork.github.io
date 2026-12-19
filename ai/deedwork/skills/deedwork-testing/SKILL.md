@@ -11,7 +11,8 @@ metadata:
 
 ## Test project
 
-xUnit v3 (`xunit.v3`, executable test project), references `Deedwork.Core.Testing` (and `Deedwork.Messaging.Testing`, `Deedwork.Core.Web.Testing` as needed),
+xUnit v3 (`xunit.v3`, executable test project), references `Deedwork.Core.Testing` (and `Deedwork.Messaging.Testing`, `Deedwork.Core.Web.Testing` as needed;
+`Deedwork.Ui.Testing` only when writing a screen renderer),
 and binds the helpers to the module's context once:
 
 ```csharp
@@ -81,7 +82,8 @@ public async Task RetireShelfInSteps()
   `s.AddSingleton<TimeProvider>(clock)` with `var clock = new FakeTimeProvider(start)`, then `clock.Advance(…)`.
 - `t.RunBatches()` runs batch items. `services.RunMessagingUntilIdle()` (`Deedwork.Messaging.Testing`) runs every module's delivery and inbox.
 - Another module in the same test: `TestApp.Start(configure, modules: TestModule.Of<OtherDbContext>())`, its context via `t.Db<OtherDbContext>()`.
-- A signed-in user: `s.AddSingleton<ICurrentUser>(TestUsers.SignedIn("user-1", claims))`.
+- A signed-in user: `s.AddSingleton<ICurrentUser>(TestUsers.SignedIn("user-1", claims))`; `SignIn`/`SignOut` on the returned user
+  switches person mid-test (how handlers read it: skill `deedwork-feature`, The current user).
 - Waiting for real background work: `await Eventually.Until(ct => condition, timeout, "because …")`, never `Task.Delay`.
 
 ## 4. Contracts the framework gives you

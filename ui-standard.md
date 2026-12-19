@@ -109,7 +109,7 @@ The screen model reads them from the constructor parameters.
 | `[Pick(typeof(AvailableCourses))]` | id parameter | Makes the picker draw from this list instead of the default main list |
 | `[SearchFirst("Search for the person by e-mail.")]` | list query (with a `Search` parameter) | The list fills when searched: in a picker, while nothing has been typed in search and there are no results, a hint is shown instead of "no records". The list's handler decides who sees what (e.g. an organization administrator finds a person only by the full e-mail address) |
 | `[Title]` | a parameter of a detail result or a list row | The record's title: the page title, the table's link column, the picker's option and the record's name in a task's confirmation step (for example a student's full name instead of the number). Without it, the first readable field. At most one per record; not on an id, `[Hidden]`, `[Secret]` or list field (DW068). The title is not repeated on the detail card. Written on the row too, because the picker and the table read the row |
-| `[Secret]` | text parameter | Hidden field (password): a password box, the value is never written back in any response |
+| `[Secret]` | text parameter | Hidden field (password): a password box, the value is never written back in any response. A task (`[Task]`) gets no confirmation step (section 6) |
 | `[Multiline]` | text parameter | Multi-line text: a text area (`textarea`) instead of a single-line box |
 | `[Radio]` | enum parameter | The options appear as radio buttons instead of a dropdown; in an optional field the first button is the empty value ("All", same as in the dropdown) |
 | `[Trim]`, `[Digits]` | text parameter of a command or notice | Corrects the value before validation (section 4.2, "Correction") |
@@ -477,7 +477,9 @@ A command with `[Task]` becomes a task that starts from the menu:
 
 1. A **pick step** is created for each id field.
 2. The fields other than ids are collected in a single **form step**.
-3. The last step is **confirmation**: a summary of the selections is shown and a "Complete" button appears.
+3. The last step is **confirmation**: a summary of the selections is shown and a "Complete" button appears. Exception: when the command has a
+   `[Secret]` field (a password) there is no confirmation step; the last step is the form step and "Complete" submits the command directly. The
+   secret value is not shown in a summary and never goes back to the browser.
 
 The step button names the next step: "Next: Choose course", "Next: Confirm" (the framework's text `ForwardTo`; the task's name is in the page
 heading, so the last button stays "Complete").
@@ -679,7 +681,9 @@ names the target screen: "Next: {the target's title}". When the next screen depe
 the button stays "Next" and carries `data-next="branch"`. Rejection, conflict, unavailable and back edges are not branches (they are error and
 return paths). The confirmation screen's button is "Complete".
 
-**Checks** (section 8): DW043 format (accepted spelling, screen name, `Start`), DW044 type and edge, DW045 graph and value (an unreachable screen, a non-exit screen that leads nowhere,
+**Checks** (section 8): DW043 format (accepted spelling, screen name, `Start`; two buttons on a screen giving the same name or two row commands running the same command:
+a button and a row command are submitted by name, `button:{command name}.{target screen}` or `button:{target}` without a command,
+`row:{command name}:{the row's id}`), DW044 type and edge, DW045 graph and value (an unreachable screen, a non-exit screen that leads nowhere,
 a required input not provided on every path), DW046 a secret field needed on another screen, DW055 the source's id not certainly filled on a prefilling form screen. At startup, only what the build could not see.
 
 #### Cost
@@ -817,7 +821,7 @@ At run time a **warning**; in a test an **error** if the test asserts that the s
 
 - `Deedwork.Core` (package): the attributes, the code that builds the screen model, the C# implementation of the static checks, the startup validation. It does not depend on the web.
 - `Deedwork.Core.Web` (package, ASP.NET Core): the general Razor components, the addresses (section 7), the error message script, the htmx and style files.
-- The application's web project (for example a host that combines two modules) starts the application: `AddDeedworkCore(features)` + `AddDeedworkScreens(features)` + `UseStaticFiles` → `UseRouting` → `UseAntiforgery` → `MapDeedworkScreens()`. Static files come before routing so that a file in the web root is served first: `/app.css` has a dot and does not match the `/{entity}` route (letters only), but a file whose name is only letters would. The host reads the database settings with `builder.ReadDbSettings(defaultPath)` (`Db:Path`, `Db:Reset`; the keys are in `DbSettings`). `Db:Reset` is valid only in the development environment; if it is on in another environment, the application does not start and no data is deleted.
+- The application's web project (for example a host that combines two modules) starts the application: `AddDeedworkCore(features)` + `AddDeedworkScreens(features)` + `UseStaticFiles` → `UseRouting` → `UseAntiforgery` → `MapDeedworkScreens()`. Static files come before routing so that a file in the web root is served first: `/app.css` has a dot and does not match the `/{entity}` route (letters only), but a file whose name is only letters would. The host reads the database settings with `builder.ReadDatabaseSettings(defaultPath)` (`Db:Path`, `Db:Reset`; the keys are in `DbSettings`). `Db:Reset` is valid only in the development environment; if it is on in another environment, the application does not start and no data is deleted.
 - `MapDeedworkScreens` returns an endpoint group; you can add an endpoint convention to the group (for example a rate limit). The framework does not add authorization to the group: only the single gate asks it, and the screen and the API get the same decision; an application that requires sign-in says so in its policy (for example: nothing for anonymous users). If `AddDeedworkCore` or `AddDeedworkScreens` is missing, `MapDeedworkScreens` gives an error at startup that says what to do.
 - Screen settings follow the options pattern (`IOptions<DeedworkScreenOptions>`): multiple `AddDeedworkScreens` calls merge the settings and do not overwrite the earlier ones; the screen model is built from all `AddDeedworkScreens` assemblies; `Stylesheet` cannot be empty (checked at startup). Test helpers extend the setting with `PostConfigure`. Optional `SignInPath` and `RegisterPath`: the application's sign-in and registration pages; when given, the 403 page of a visitor who has not signed in carries sign-in and registration links. The link carries the local address to come back to the page asked for: every `{return}` in the path is replaced by the escaped address (e.g. `/Account/Login?ReturnUrl={return}`), otherwise `return=` is added; only for a GET request and only a local path (for a fragment request, the page in htmx's `HX-Current-URL` header). The sample Auth sets them without overriding the application's own setting.
 - A module's custom screens can live in its own screen library (a class library, not a running application): the host adds the assembly to `DeedworkScreenOptions.ComponentAssemblies`. Another module (for example a sign-in module) in the same application gives its own screens with `AddDeedworkScreens(assembly)`; entity pages merge by id type (the actions and tabs of one module are placed on the page of the other).

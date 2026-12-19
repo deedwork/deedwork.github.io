@@ -1,6 +1,6 @@
 ---
 name: "deedwork-messaging"
-description: "Use when an event in one Deedwork module must reach another module, another app or an external system, or a message arrives from one. Covers [Published] events, notices (INotice, [MessageType]), subscribers ([Subscriber], IReceive of the notice type, Reaction), host wiring (AddDeedworkMessaging, AddDeedworkOutbox, AddDeedworkInbox, AddDeedworkLocalRecipient with Map), webhooks and remote transports. Modules never reference each other; only the host knows both sides."
+description: "Use when an event in one Deedwork module must reach another module, another app or an external system, or a message arrives from one. Covers [Published] events, notices (INotice, [MessageType]), subscribers ([Subscriber], IReceive of the notice type, Reaction), host wiring (AddDeedworkMessaging, AddDeedworkOutbox, AddDeedworkInbox, AddDeedworkLocalRecipient with Map), webhooks and remote transports. In this separate-context layout modules never reference each other; only the host knows both sides. Modules that share one context and one transaction are deedwork-design."
 when_to_use: "Cross-module notification, integration with a payment provider / lab / webhook, a command that must run after another module's event, or a subscriber that skips, defers or runs a command."
 metadata:
   author: "Deedwork"
@@ -9,7 +9,8 @@ metadata:
 
 # Deedwork messaging: between modules and systems
 
-Modules have separate databases; one transaction cannot write both. `Deedwork.Messaging` delivers without loss and processes once: a `[Published]`
+In the separate-context layout modules have separate databases; one transaction cannot write both (modules whose rules must hold
+together share one context instead: skill `deedwork-design`). `Deedwork.Messaging` delivers without loss and processes once: a `[Published]`
 event writes an outbox row in the same transaction, delivery sends it per recipient, the receiver's notice gate stores it in a
 deduplicating inbox, and the receiver's **subscriber** reacts by running one of its own commands through the gate with the sender's system
 identity.
@@ -108,7 +109,7 @@ Each module's context calls `modelBuilder.UseDeedworkMessaging()` (outbox, inbox
 | Don't | Why | Instead |
 |---|---|---|
 | Reference another module's types, context or names | Modules must install alone (module boundary tests) | Own notice type; host maps |
-| Call another module's `IApp.Execute` or write its database from a handler | Two databases, no shared transaction; nested commands are refused | Publish an event; the other side subscribes |
+| Call another module's `IApp.Execute` or write its database from a handler | Two databases, no shared transaction; a nested command is written in its own transaction (and refused inside a message's unit) | Publish an event; the other side subscribes |
 | Run the command inside `Receive` yourself | The inbox could not record "processed" in the same transaction | Return `Reaction.Run(command)` |
 | Reject in the subscriber's rule to tell the sender "no" | The sender never hears it | Accept and publish a refusal event |
 | `[Published]` without `AddDeedworkOutbox` for that module | The command stops (`MessagingConfigurationException`) | Register the outbox in the module setup |

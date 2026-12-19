@@ -7,6 +7,7 @@ skill that matches the task before writing code. The skill links below are relat
 
 | When | Read |
 |---|---|
+| Before code for a new app or module, or work that touches several records: rules that must hold together, the transaction boundary, one context or separate contexts, modules and projects | [deedwork-design](skills/deedwork-design/SKILL.md) |
 | Adding or changing a command, query, rule, event or handler (a vertical slice) | [deedwork-feature](skills/deedwork-feature/SKILL.md) |
 | Screens: entity pages, actions, create buttons, forms, pickers, tasks, edit forms, views, user flows | [deedwork-screens](skills/deedwork-screens/SKILL.md) |
 | Between modules or with external systems: published events, notices, subscribers, host wiring, webhooks | [deedwork-messaging](skills/deedwork-messaging/SKILL.md) |

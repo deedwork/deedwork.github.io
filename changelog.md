@@ -3,31 +3,212 @@
 Release notes for the framework, newest first. Each release has: **Changed** (visible to consumers; breaking changes are marked), **New**, **Fixed**,
 **Schema** (changes to the framework's tables that need a migration, and a data step where needed), **Internal**. All packages are released with a single version.
 
-- **After 0.101.0 (not released yet):**
-  - **Internal (memory allocated while handling messages):** the behavior is the same; only the memory allocated per request or message went
-    down (measured in Release, macOS):
-    - The HTTP incoming message endpoint (and the webhook endpoint): the body is read straight into its own array at the declared length (the
-      16 KB read buffer opened for every request and the copy are gone; a body with no declared length, or longer than declared, is read in
-      pooled chunks, with the same limit on every path), and the envelope is parsed from the bytes without turning the body into text first
-      (bytes that are not UTF-8 take the text path as before: an invalid sequence becomes U+FFFD). The endpoint's share per request:
-      19,360 → 1,808 bytes.
-    - An incoming notice (the gate and the ready-made handler): the receipt query, which runs twice per notice, became a compiled query (the
-      technique of the core's hot queries; 22,336 → 10,896 bytes per query) and captures two fields of the envelope instead of the envelope; the
-      identity object of a system identity (`ClaimsPrincipal`) is built only when it is read (once per scope, the same object on every read; the
-      single gate's system identity check and the event record's "who caused it" now read the name without building it); the list of listening
-      subscribers is built once at startup; the permission check has no LINQ. Total allocation per notice: 122,904 → 96,112 bytes (database work
-      included); the framework's share above a reference that does the same database work directly: ~4.7 KB → 2,056 bytes.
-    - Local delivery (a notice between modules): 2,016 → 1,272 bytes per send (the identity object saving; the same scope is used on the inbox's
-      and the batch's paths that run with a system identity, which were not measured separately).
-    - The budget tests went down to the new values; the notice test's reference is now compiled and parameterized like the handler's query
-      (before, it was LINQ with the sender and the source as constants, and the framework's share looked ~0.6 KB larger per query); the compiled
-      query has its own relative test. Four lines of the coupling baseline went down (no new line).
-    - The inbox processor's loop: the round's query (the open rows that are due; once per round, including the variant filtered to one
-      subscriber for follow-up work) 21,520 instead of 38,032 bytes, and the "was it processed" read 12,208 instead of 25,384 bytes, both compiled
-      queries (the SQL is the same: the filter carries the open statuses, the partial index is chosen). The lease and writing the result are bulk
-      updates (`ExecuteUpdate`): EF Core 10 cannot turn them into a compiled query, so they stay LINQ (the lease is 34,080 bytes per message).
-      Two new relative tests: an empty round allocates at most 2 KB more than running the same compiled query directly (going back to LINQ
-      makes a ~18 KB difference), and the status read allocates at least 8 KB less than its LINQ form.
+## v0.102.0 — the screens' decisions in the new `Deedwork.Ui` package; a test kit for renderers; the design skill (not released yet) {#v0-102-0}
+
+**Upgrading:** an application that uses Core.Web raises the package version; `Deedwork.Ui` comes along by itself. Code that writes short
+names compiles unchanged: `global using Deedwork.Ui` comes with the package's `buildTransitive/Deedwork.Ui.targets` file (to turn it off,
+`<DeedworkUiGlobalUsing>false</DeedworkUiGlobalUsing>`). That import also brings general names such as `Runner`, `CommandResult`,
+`Versions`, `Bound`, `TextCache`, `TaskSteps`, `ScreenNames`, `PickArgs` and `Ui*`: if a namespace the application imports with `using` has
+a type of the same name, the short name becomes ambiguous (CS0104); the fix is the full name, an alias or turning the import off. A type
+in the application's own namespace still comes first. A full name `Deedwork.Core.Web.X` becomes `Deedwork.Ui.X`, and an add-on compiled
+against the old version is recompiled. `FlowState`'s former constants and `MenuListModel.Url` are C# 14 extension properties: C# 14 is the
+net10.0 default; a project whose `LangVersion` is 13 or lower cannot compile them (CS9260; `ViewModel.Url(…)` is an extension method and
+compiles with the older language version too). `FlowState` constants used where a `const` is needed (`case`, an attribute, a default parameter) are no longer constants;
+copy the value into your own constant or write `if` instead of `case`. For `ViewModel.Url` and `MenuListModel.Url`, reference
+`Deedwork.Core.Web`. Code that renders the flow page itself writes the trigger from `Screen.ButtonTriggers` and `Screen.RowTriggers`; a
+client that reads an operator decision's status from the text looks at the rejection code (`AllowedStatus`). With
+`TreatWarningsAsErrors` on, the obsolete `ReadDbSettings` gives CS0618: `using Deedwork.Core.Http;` and `ReadDatabaseSettings`. DW043's
+new errors and startup now stopping on a faulty event can stop an application that built or started yesterday. Details in the
+"breaking" items below.
+- **Changed (breaking; new package `Deedwork.Ui`, the screens' decisions):** the screens' decisions (authorization, status code, what is shown,
+  the place after success) moved to the new `Deedwork.Ui` package, which knows no addresses or HTML; `Deedwork.Core.Web` is its first renderer
+  (htmx + Razor) and brings the package along. Behaviour is the same: addresses, pages, headers, status codes and memory budgets did not change.
+  - **Moved public types** (namespace `Deedwork.Core.Web` → `Deedwork.Ui`, same names): `Chunk`, `Display`, `FlowState`, `Rows`,
+    `ScreenAccess`, `ScreenModels`, `ScreenSlot`, `WebTexts`. In a project that references Core.Web the `Deedwork.Ui` namespace comes with the
+    package's `global using`: code that writes the short name compiles unchanged; code that writes the full name (`Deedwork.Core.Web.WebTexts`)
+    or a `using X = Deedwork.Core.Web.…` alias writes the new namespace. Component properties that carry these types (`ListPage.Rows`,
+    `PickOptions.Chunk`, `UserFlowPage.State` …), `Overrides.For` and `Deedwork.Messaging.Web`'s `StuckWorkScreen` (`Rows`, its constructor and `Deconstruct`) now use the new type.
+    Core.Web's generated text index (`DeedworkTextIndex_Deedwork_Core_Web`) moved to Ui; an add-on compiled against the old version is
+    recompiled.
+  - **Constants became static properties:** `FlowState.ValuePrefix`, `InputPrefix`, `Trigger`, `Choice`, `SeenPrefix`, `PrefilledPrefix`,
+    `Header`, `RunKey` are no longer `const` but C# 14 static extension properties of `FlowState` (`FlowStateWire`, Core.Web). Reads such as
+    `FlowState.Header` compile unchanged; places that need a `const` (`case`, an attribute, a default parameter) do not.
+    `FlowState.Read(…, HttpRequest, …)`, `Url`, `Hidden` and `ScreenModels.Of(HttpContext)`/`Language(HttpContext)` became extension members
+    (the same call).
+  - **What breaks:** binary (an add-on compiled against the old version gets `TypeLoadException`/`MissingMethodException`; recompile it),
+    source that writes full names, flow constants used as constant expressions. Package validation passes them with Core.Web's and
+    Messaging.Web's `CompatibilitySuppressions.xml`; the files are deleted when the baseline moves to this version.
+- **New (`Deedwork.Ui`):** another renderer (JSON, another template) calls the same decisions without addresses: `ScreenCalls<TRenderer>`
+  (one per request), `IScreenRenderer`, `ScreenView`, `UiTarget`, `UiCall`, `UiFormContext`, `IUiValues`, `AddDeedworkUi` and
+  `AddDeedworkScreenRenderer<T>`, the startup check `UiStartup.Check<T>`. The refresh settings stay in `DeedworkScreenOptions`; they are passed
+  to the decisions' settings (`DeedworkUiOptions`) at startup.
+- **New (`Deedwork.Ui`, the screens' decisions in rule classes):** the decisions the screens made in Razor components until now (which
+  columns and fields are shown, which record a row links to, how a field is entered, the "required fields" note, a secret field's value, a
+  task step's name and button, a flow screen's Back, Cancel and forward buttons, a picker's empty text, the order of tasks in the navigation,
+  refusal texts) moved to static rules without addresses: new `TableRules`, `FormRules`, `TaskRules`; extended `ScreenRules` and
+  `FlowRules`; new types `UiInputKind`, `UiProcess`, `UiError` and `FormRules.Masked`. Another renderer takes the same decisions from the
+  same code. `Deedwork.Core.Web`'s components call these rules; the drawn HTML is byte for byte the same, and the component parameters and
+  Core.Web's public surface did not change. `ScreenRules.ShowsAction` accepts a null record (without a record the condition is not checked).
+- **New (`Deedwork.Ui`, view data):** another renderer (a JSON API, another template) gets a screen's view as data, without addresses or
+  HTML: `UiViewData.Of(view, services, hasSignInPage)` returns a closed record for each `ScreenView` kind (base `UiView`, 22 kind records,
+  shared parts; the flow choices' record is `UiFlowChoices`, its JSON kind `FlowOptions`); `UiViewData.Navigation` gives a full page's
+  navigation (the permissions must be loaded by a `ScreenCalls` call first, otherwise it throws), `UiViewData.Texts` the renderer's fixed
+  texts (`UiTexts`, in the request's language). `UiViewJson` writes source-generated JSON (`kind` first; no reflection). The data holds no model
+  object and no value of a `[Secret]` field or a `[Hidden]` column; a place is a `UiTargetData`, not an address. The data is built only when
+  asked for: Core.Web's requests pay nothing, and `Of`, `Navigation` and `Texts` go neither to the gate nor to the database.
+- **Fixed (a flow list's empty text):** an empty flow list screen whose title was given as empty showed the named "no records" text with
+  an empty name (it started with a colon); it now shows the general "no records" text, like a table (the decision is in
+  `TableRules.EmptyText`, the same in both places).
+- **Fixed (a text key with a slash, `Deedwork.Core.Web`):** the address of a record whose key is text (`IId<X, string>`) writes the key with
+  `Uri.EscapeDataString` ("a/b" becomes `/code/a%2Fb`); the server decodes the path but leaves `%2F` as it is, and decodes `%252F` to
+  `%2F`. Because the key was read from the route value, the record "a/b" was not found, and if another record's key was literally "a%2Fb",
+  both links opened that record. The record page, its tabs and its self-refreshing fragment now decode the key once from the request's raw
+  target, and the sign-in return address stays as it was asked. A request whose key has no `%` does no extra work and allocates nothing more.
+  Without a raw target (TestServer) `%2F` is read as a slash. The API reads keys from the query and was not affected.
+- **New (`Deedwork.Ui.Testing`, a test kit for anyone writing a screen renderer; the 24th package):** 26 renderer-independent checks measure
+  that a renderer keeps its promises (409 on a version conflict, 400 on an unverified submission, the return address stays inside the
+  application, a flow response is not stored, the request's language, 403 and 503 are passed on, flow buttons are bound by name, an unknown
+  button is rejected; invalid input is 400 with the field's error, a rule's refusal is 422 with its message, success shows its result, a
+  form reopened from an action is fresh, a picker searches, Back in a task and in a flow keeps what was typed, a reload keeps the flow's
+  state, a secret field's value never comes back in a response, Cancel leaves the flow, an unknown place is 404, a confirmation screen shows
+  its summary and gives 409 on a version conflict). The renderer's author writes the driver interface (`IRendererDriver`: open a page, open
+  a form, submit, search in a picker, reopen a page; the drawn page is `DriverPage`, its fields `DriverField`; its abilities in
+  `DriverAbilities`) for their renderer and derives a test class from `RendererTheories`; a check that needs something the renderer cannot
+  do is skipped with a reason. The checks run on a small trial application inside the kit (shelves, three flows and a task:
+  `AddDeedworkRendererTrial`, `TrialDbContext`, the names in `TrialNames`). The kit does not reference ASP.NET (Ui and xUnit v3).
+  `Deedwork.Core.Web` and the repository's sample single-page renderer pass the same 26 checks; that each check catches something
+  is measured in the repository with breakages put in front of both renderers (26 on Core.Web, 25 on the sample). The invalid-input
+  check's empty task step is set up with two shelves: a required picker's only option comes checked, so in a real browser the step could
+  not be sent empty.
+- **Changed (breaking, narrow; the database settings reader moved to `Deedwork.Core.Http`):** the new name and place is
+  `Deedwork.Core.Http.DatabaseSettingsExtensions.ReadDatabaseSettings(builder, defaultPath)`; a host without Core.Web can read the database
+  settings too. Behaviour is the same: `Db:Reset` only in development, in another environment startup stops; without `Db:Schema`
+  migrations are applied (`Apply`) in development and only verified (`Verify`) elsewhere; an unknown value stops startup. Core.Web's
+  `builder.ReadDbSettings(…)` stays as an obsolete (`[Obsolete]`) one-line forwarder and is removed in a later release. In an application
+  with `TreatWarningsAsErrors` on, the old name gives error CS0618; the fix is to switch to the new name (`using Deedwork.Core.Http;` and
+  `builder.ReadDatabaseSettings(…)`, one line).
+- **New (`Deedwork.Core.Http`, reading the record key from the address):** `RequestAddress.KeyInAddress(http, routed, fromEnd)` decodes the
+  record key in the address's path once from the request's raw target (the rule of the slash-key fix above). Another screen package does not
+  write the rule again: Core.Web and the sample single-page renderer call it. A request whose key has no `%` does no extra work and allocates
+  nothing more.
+- **Changed (breaking; the addresses of screen models moved to Core.Web):** the core does not know addresses, the screen package (renderer)
+  defines them. `ViewModel.Url(EntityModel)` and `MenuListModel.Url` left `Deedwork.Core`; they are in `Deedwork.Core.Web` with the same name, as C# 14 extension members in the `Deedwork.Core` namespace (`ViewModelUrls`, `MenuListModelUrls`).
+  Code that writes `using Deedwork.Core` and references Core.Web (custom layouts, menus, tests) compiles unchanged. What breaks:
+  - **binary:** code compiled against the old version (for example a compiled add-on) gets `MissingMethodException` when it calls these
+    members; recompile it;
+  - **source:** code that references only `Deedwork.Core` (not Core.Web) does not find the members (CS1061);
+  - **`MenuListModel.ToString`** no longer writes `Url` (it is not a property of the record);
+  - with another package that defines an extension member of the same name in the same namespace the call is ambiguous (CS0121).
+- **New (core members opened for screen packages):** so that another screen package and add-ons do not rewrite the framework's rules,
+  these internal members of the core are public: `TextValues.Supports`, `TextValues.Parse` and the read error
+  texts `WholeNumberKey`, `NumberKey`, `DateKey`, `ChoiceKey`, `IdKey`; `SeenVersions.Scope`; `FreshReads.Begin`; `Unavailability.Is` (stays
+  hidden in IntelliSense); `FieldModel.TitleExplicit`; `FieldChecks.RequiredMessageKey`; `IScreenModels`; `ModuleNames.Display`;
+  `StoredTexts.Show`. The other members of these types stay internal.
+- **New (DW086, warning):** when application code calls `SeenVersions.Scope` or `FreshReads.Begin` (or takes it as a method group), a warning:
+  the screen opens both for the user; called from the application they can disable or mislead the 409 protection, or make reads skip the
+  cache. Framework and test projects are exempt; someone writing their own screen package suppresses with `#pragma warning disable DW086` and
+  writes the reason.
+- **Internal:** the core gives no internal access (`InternalsVisibleTo`) to `Deedwork.Core.Web` and `Deedwork.Messaging.Web`: after the members
+  were opened the remaining use was measured, zero. Package validation passes the known breaking change before release (the two members above)
+  with a justified suppression file (the core's `CompatibilitySuppressions.xml`); the file is deleted when the baseline moves to a released
+  version.
+- **Changed (breaking, narrow; the status name of an operator decision):** in stuck work, a decision that is not allowed (for example
+  "mark as sent" a second time) now gives the status in the `AllowedStatus` rejection by its name in the request's language, not by the raw
+  ASCII value: in English "Not possible in this state (sent)", in Turkish the status's Turkish name (before, "(sent)" in both languages). The text is
+  built at the source, with the rejection's translatable value: the screen and the API give the same text. The API's `values.status` is now
+  the status's name in the request's language too (before, the ASCII value); a client that wants to tell the status apart looks at the
+  rejection code (`AllowedStatus`). The rule's code and template are the same.
+- **Changed (breaking; a flow's buttons and row commands by name):** a flow screen's button and row
+  command are submitted by name, not by position: the `__trigger` value is `button:{command name}.{target screen}` instead of `button:{n}`
+  (`button:{target screen}` for a button that runs no command) and `row:{command name}:{the row's id}` instead of `row:{n}:{the row's id}` (the command name is the
+  type's short name). The name comes from the definition; flow definitions do not change. If a version with a different button order is released
+  while a page is open, the pressed button still runs. An override component that draws the flow page itself writes the value from
+  `Screen.ButtonTriggers[i]` and `Screen.RowTriggers[i] + id` (two new properties of `UserFlowScreenModel`, computed once from the table's row,
+  no work per request). A row command's response with a 100-row list allocates ~3.5 KB more because of the longer value; its budget rose by
+  that much; the other budgets did not change.
+- **New behavior (an unknown trigger in a flow is a 400):** a trigger the flow screen has no counterpart for (an unknown value, the old
+  `button:0`, `cancel`/`back` where the screen has no cancel or back edge, a row command without an id `row:{command name}:`) is unreadable input:
+  the screen's submission (command, filter, choice) does not run, the typed values are kept and the same screen is drawn again with 400 and
+  "the page information is broken"; nothing is logged. Before, it silently counted as the screen's own submission. In a list whose row key is
+  not an id type the row button draws an empty id: that button now returns 400 too.
+- **Changed (breaking, narrow; DW043's new errors):** two buttons on a screen giving the same name (the same command and the same target) or two row commands running the
+  same command are a build error (they cannot be told apart); the flow is not generated. No new diagnostic id.
+- **New (startup check, `Deedwork.Ui`):** `UiStartup.Check<T>` also asks for the access sessions' registration (`IAccessSessions`); if it is
+  missing, startup stops saying what to do (before, the first request failed). It does not fire with Core.Web (`AddDeedworkScreens` registers
+  the session source).
+- **Fixed (a task with a secret field):** in a multi-step task (`[Task]`) whose command has a `[Secret]` field (a password), the confirmation
+  step showed the secret value as plain text in its summary, and its form carried it as an empty hidden field, so the submit lost it (the task
+  could not be completed from the screen; for example the sample Auth's "Change password" task). Such a task now has no confirmation step: its
+  last step is the form step, which submits the command directly; the earlier steps' values are fixed fields, the secret field is edited, and
+  its value is never written back in any response. `CommandModel.Steps` of such a task does not end with `confirm`; a custom task page that
+  reads the steps (`{Command}Task`, `AppTaskPage`) must treat the last step as the form step. As a last safeguard the confirmation summary shows
+  a secret field as "••••", as the flow page does. Tasks without a secret field did not change.
+- **Fixed (a flow's row button):** on a list screen, a row's command (such as "Archive") wrote the row's id in place of the value carried
+  under the same key (for example the record chosen on an earlier choose screen) and then deleted the key: the address lost the choice and
+  "Continue" sent the flow back to its start. Now the earlier value is put back after the command (the key is deleted only if there was no
+  value); no extra allocation.
+- **Fixed (the sample's sign in and register, htmx):** when a connected service did not answer, the sign in and register forms sent with
+  htmx returned 400 (the plain form 503); now both return 503 (like the framework's screens).
+- **Internal (memory allocated while handling messages):** the behavior is the same; only the memory allocated per request or message went
+  down (measured in Release, macOS):
+  - The HTTP incoming message endpoint (and the webhook endpoint): the body is read straight into its own array at the declared length (the
+    16 KB read buffer opened for every request and the copy are gone; a body with no declared length, or longer than declared, is read in
+    pooled chunks, with the same limit on every path), and the envelope is parsed from the bytes without turning the body into text first
+    (bytes that are not UTF-8 take the text path as before: an invalid sequence becomes U+FFFD). The endpoint's share per request:
+    19,360 → 1,808 bytes.
+  - An incoming notice (the gate and the ready-made handler): the receipt query, which runs twice per notice, became a compiled query (the
+    technique of the core's hot queries; 22,336 → 10,896 bytes per query) and captures two fields of the envelope instead of the envelope; the
+    identity object of a system identity (`ClaimsPrincipal`) is built only when it is read (once per scope, the same object on every read; the
+    single gate's system identity check and the event record's "who caused it" now read the name without building it); the list of listening
+    subscribers is built once at startup; the permission check has no LINQ. Total allocation per notice: 122,904 → 96,112 bytes (database work
+    included); the framework's share above a reference that does the same database work directly: ~4.7 KB → 2,056 bytes.
+  - Local delivery (a notice between modules): 2,016 → 1,272 bytes per send (the identity object saving; the same scope is used on the inbox's
+    and the batch's paths that run with a system identity, which were not measured separately).
+  - The budget tests went down to the new values; the notice test's reference is now compiled and parameterized like the handler's query
+    (before, it was LINQ with the sender and the source as constants, and the framework's share looked ~0.6 KB larger per query); the compiled
+    query has its own relative test. Four lines of the coupling baseline went down (no new line).
+  - The inbox processor's loop: the round's query (the open rows that are due; once per round, including the variant filtered to one
+    subscriber for follow-up work) 21,520 instead of 38,032 bytes, and the "was it processed" read 12,208 instead of 25,384 bytes, both compiled
+    queries (the SQL is the same: the filter carries the open statuses, the partial index is chosen). The lease and writing the result are bulk
+    updates (`ExecuteUpdate`): EF Core 10 cannot turn them into a compiled query, so they stay LINQ (the lease is 34,080 bytes per message).
+    Two new relative tests: an empty round allocates at most 2 KB more than running the same compiled query directly (going back to LINQ
+    makes a ~18 KB difference), and the status read allocates at least 8 KB less than its LINQ form.
+- **Changed (breaking, narrow; the event check in every assembly: when modules in separate projects share one context):** whether events fit the EF model (for example an event that
+  creates a record the context does not map) was checked only in the assembly given to `UseDeedworkModel`. A context in a data project cannot
+  name the module assemblies, so a module's faulty event passed the startup and failed only when first emitted. Now the startup (and, without
+  a host, the pipeline's first build) checks the events of every assembly given to `AddDeedworkCore` against the model of the contexts its
+  handlers use; in an assembly that uses several contexts an event is reported if it fits none of them. In a deferred setup
+  (`UseDeedworkConventions`) a second `UseDeedworkModel` call no longer overwrites the first one's assembly and options: the assemblies add up,
+  and an option is on if any call turns it on (`TrailIndexes`; before, the last call's value held: if an earlier call turned it on and the last
+  did not, the transaction chain tables and indexes enter the model, the EF model changes and a migration is needed). A single-assembly application is unchanged; no extra work per command (about
+  3 ms at startup in the League test app, with the model cached).
+- **New (skill `deedwork-design`):** the boundary decision before code: the rules that must hold together, the transaction boundary, one
+  context or separate contexts, modules and projects; the layout of module projects sharing one context (the decision method a module
+  exposes, one `Decision.Emit`, why a nested command is not the answer, the architecture test of the module boundary). Its output is one
+  document, `Features/<Name>.spec.md`, with five fixed headings (Business Context, Functional Requirements, Validation Rules, Technical
+  constraints, Output), open questions and no code before approval. The messaging skill
+  and page say that they describe the separate-context layout.
+- **New (skill `deedwork-feature`, the current user):** how a handler gets the signed-in user: it takes `ICurrentUser` and passes
+  `user.Id` to the rule as a value; the event log already records who caused each event, so an event field is only for business data;
+  a null `Id` for a visitor and under a system identity, the batch item's person, `TestUsers` in tests. A compiled example (borrow a book,
+  "my loans") and the don'ts: no permission check in a handler, no `HttpContext` in a handler, a cached query that depends on the person
+  varies by it (`DW013`). The caching and testing skills link to it.
+- **Fixed (docs, record ownership; skill `deedwork-feature`, [Common mistakes and good practices](/best-practices) section 3, the
+  `ICurrentUser` doc comment):** "may this person touch this record?" is authorization and is written in the policy (for a command
+  `AccessStage.Records`; for a query the handler's filter or `VaryBy`); when the person is business data, the handler gives `user.Id` to the
+  rule as a value. The default `AllowAll` has no ownership check. No behavior change.
+- **Fixed (skills `deedwork-design` and `deedwork-feature`; plugin 0.102.0):** the decision method in the design skill's example
+  (`Stocks.Reserve`), called line by line, read the same item's old stock (events apply after the decision: 6 + 7 was accepted against a
+  stock of 10). It now takes every line in one call, sums them per item and returns at most one event per item; the skill says "called
+  once per command". The skill also states: the catalog does not list an event created in another project's decision method, nor a rule
+  passed through a variable; the startup check of module events comes with 0.102.0 (on the earlier version, run every command of every
+  module once in a test); modules sharing one context publish under one module name (a module split off later changes its message type
+  names); separate contexts on one database were tried on PostgreSQL with a schema per context; open questions are a paragraph starting
+  with `Open questions:` at the end of `## Output:` (no sixth heading); a decision method that decides on absence or a count guards it
+  with `DependsOn(id)` (the tag moves with every event that carries that id, whichever command wrote it; verified by a test, and
+  `deedwork-feature` says so too). `deedwork-feature` said "nested commands are refused": an inner command run through the gate is written
+  in its own transaction, and is refused only in the unit of an incoming message or a batch item; calling another handler directly does
+  not build (`DW061`). No framework behavior change.
 
 ## v0.101.0 — the request budget; fixes for a connection lost during commit and for the circuit breaker (released) {#v0-101-0}
 

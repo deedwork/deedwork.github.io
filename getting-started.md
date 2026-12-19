@@ -9,7 +9,7 @@ below. Have it run `dotnet build` and `dotnet run` from the command line: it pri
 
 ## 1. The project (from the packages)
 
-The framework comes as NuGet packages (`Deedwork.*`, nuget.org; version 0.101.0). The analyzers and code generators (id members, the interceptor for `FindAsync`
+The framework comes as NuGet packages (`Deedwork.*`, nuget.org; version 0.102.0). The analyzers and code generators (id members, the interceptor for `FindAsync`
 calls, generated command tables, build-time checks) come with the `Deedwork.Core` package and attach themselves to every project that reaches `Deedwork.Core`
 directly or through another package or project; you add nothing to the project file for them. The project file:
 
@@ -22,8 +22,8 @@ directly or through another package or project; you add nothing to the project f
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Deedwork.Core" Version="0.101.0" />
-    <PackageReference Include="Deedwork.Core.Sqlite" Version="0.101.0" />
+    <PackageReference Include="Deedwork.Core" Version="0.102.0" />
+    <PackageReference Include="Deedwork.Core.Sqlite" Version="0.102.0" />
     <!-- Deedwork.Core.Sqlite does not bring EF's SQLite provider: the application chooses it (see the Providers page) -->
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.*" />
   </ItemGroup>

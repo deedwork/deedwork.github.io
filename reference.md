@@ -65,11 +65,13 @@ Deedwork.OpenTelemetry            OpenTelemetry connection (optional package): t
 Deedwork.Caching.Analyzers        inside the Deedwork.Caching package (not a separate package): the cache's analyzers (DW013-DW018, DW060) and the dependency generator; attached automatically to a project that references Deedwork.Caching
 Deedwork.Core.Analyzers           inside the Deedwork.Core package (not a separate package): build-time source generator: finds the command → event link and the events a command expects on rejection (generated table DeedworkTables; the catalog reads it),
                                   query → the records it reads (QueryReads; inference shared with the cache), the FindAsync catcher, members of id types (short form), command → named rule, API endpoints (ApiGenerator),
-                                  multi-language texts (TextsGenerator) and analyzers (DW001-DW085, except the cache's DW013-DW018 and DW060), the table of user flows (UserFlowGenerator)
+                                  multi-language texts (TextsGenerator) and analyzers (DW001-DW086, except the cache's DW013-DW018 and DW060), the table of user flows (UserFlowGenerator)
 Deedwork.Core.Web.DevTools        developer tools (optional): /_deedwork/catalog, /_deedwork/architecture (embedded ELK; the map of user flows is at
                                   ?userflow=), /_deedwork/chain (transaction chain), /_deedwork/book (the application's book); only in development and only from a local address
 Deedwork.DevTools.Abstractions    the contract for add-ons' contributions to the developer tools (ICatalogContributor: table, badge, link, entry; IDevToolsActions: action); references
                                   no package: add-ons reference it, the tools reference it (add-ons do not reference the tools, the tools do not reference the add-ons)
+Deedwork.Ui                       the screens' decisions (authorization, status code, what is shown, the place after success), without addresses
+                                  or HTML; Deedwork.Core.Web is its first renderer and brings it along; another renderer calls them with ScreenCalls<TRenderer>
 Deedwork.Core.Web                 screens (htmx + Razor components on the server), independent of features
                                   - AddDeedworkScreens / MapDeedworkScreens (addresses), Binder (form → record), Runner, Overrides (custom screens)
                                   - general components (Shell, ListPage, EntityPage, CommandForm, TaskPage …) and reusable
@@ -85,6 +87,8 @@ Deedwork.Core.Testing             for applications' tests: TestApp<TDb> (the rea
                                   Eventually (time-limited polling), TestUsers (ready-made users), RunBackground (background services),
                                   FakeTimeProvider (a clock advanced by hand; Microsoft.Extensions.TimeProvider.Testing)
 Deedwork.Core.Web.Testing         WebApp<TProgram, TDb>: the web application in-process, htmx-style requests, HTML parsing
+Deedwork.Ui.Testing               test kit for anyone writing a screen renderer: a driver interface (IRendererDriver), 26 renderer-independent
+                                  checks (RendererTheories), a small trial app (shelves); does not reference ASP.NET
 Deedwork.Core.Web.BrowserTesting  BrowserFixture<TDb>: the application in a separate process (with a guard shell) + installed Chrome (Playwright); DiagramExpect
                                   (readability of the drawing on the architecture page: boxes apart, names fit, label on the arrow, arrowhead present)
 Deedwork.Messaging.Testing        for messaging tests: runs a module's delivery and inbox rounds without waiting for the background loops
@@ -116,7 +120,7 @@ test under `TestResults/browser/`.
 An application references `Deedwork.Core` (for the web, `Deedwork.Core.Web`), maps
 `EventLogRow` in its context that derives from `VersionedDbContext` (if it does not, startup stops with the framework's message), calls `UseDeedworkConventions(features assembly)` in `ConfigureConventions` and, in `OnModelCreating`, `UseDeedworkModel(features assembly)` (anywhere; the work is done when the model is finalized),
 starts with `AddDeedworkCore(features assembly)` (+ the database's single line: `AddDeedworkSqlite()` for SQLite, `AddDeedworkPostgreSql()` for PostgreSQL; for the web `AddDeedworkScreens`, `MapDeedworkScreens`),
-and calls `EnsureReady(dbSettings.Schema)` at startup (`dbSettings = builder.ReadDbSettings(…)`; it creates the schema or applies migrations
+and calls `EnsureReady(dbSettings.Schema)` at startup (`dbSettings = builder.ReadDatabaseSettings(…)`; it creates the schema or applies migrations
 in development and only checks in other environments; an application that has a seed record extends this). Whether migrations are applied
 has no default: the caller always chooses (in production, migrations must not be applied silently at startup). Before the migration and the seed record,
 call `app.Services.GetService<IStartupValidator>()?.Validate()` (right after `builder.Build()`): the framework's startup checks
@@ -250,7 +254,7 @@ a few milliseconds; while the file is rewritten, a few seconds (the application 
 ### Analyzers and generators
 
 `Deedwork.Core.Analyzers` collects "which events does this command produce" and "which commands does this subscriber run" at build time; the same
-analyzers catch `FindAsync` lookups ([Messaging: a record that is not found](/messaging#a-record-that-is-not-found-without-developer-work)) and perform the build-time checks (DW001-DW085, except the cache's DW013-DW018 and DW060).
+analyzers catch `FindAsync` lookups ([Messaging: a record that is not found](/messaging#a-record-that-is-not-found-without-developer-work)) and perform the build-time checks (DW001-DW086, except the cache's DW013-DW018 and DW060).
 
 #### Where the generated information is kept
 
@@ -274,7 +278,7 @@ the build does not add it a second time; you can delete it. To turn them off in 
 </PropertyGroup>
 ```
 
-In a project where you turn this off, the catalog says "not scanned", `FindAsync` is not caught, and the build-time checks (DW001-DW085) do not run. For this reason a
+In a project where you turn this off, the catalog says "not scanned", `FindAsync` is not caught, and the build-time checks (DW001-DW086) do not run. For this reason a
 hosted application whose handler, request, or database context is in such an assembly does not start (`CoreStartupException`, with the name of the assembly and
 what to look at; the messaging package also checks the assemblies of events, subscribers, and notices and reports through its own startup exception, and the caching package checks those of handlers and personalizers).
 The assemblies of the events that these assemblies' commands can emit are checked too (a shared assembly that holds only events included). The
@@ -791,7 +795,7 @@ You can write them through the change tracker without a scope (`Add`, `Update`, 
 
 ### Build-time checks (analyzer, `Deedwork.Core.Analyzers`)
 
-DW001-DW004, DW006, DW009-DW011, DW019-DW031, DW033-DW037, DW039, DW040, DW042-DW047, DW049, DW050, DW052-DW059, DW061, DW062, DW066, DW068, and DW070-DW085 are errors; DW005, DW012, DW032, DW038, DW041, DW048, DW051, DW064, DW065, and DW067 are warnings;
+DW001-DW004, DW006, DW009-DW011, DW019-DW031, DW033-DW037, DW039, DW040, DW042-DW047, DW049, DW050, DW052-DW059, DW061, DW062, DW066, DW068, and DW070-DW085 are errors; DW005, DW012, DW032, DW038, DW041, DW048, DW051, DW064, DW065, DW067, and DW086 are warnings;
 DW007 and DW069 are information; DW008 and DW063 are warnings that are off by default (to turn them on, see below). The cache rules (DW013-DW018, DW060) are in the caching package's own analyzer ([Caching: analyzer and startup check](/caching#analyzer-and-startup-check)). The four generators that write the tables (command → event, query → records it reads, API endpoints, cache
 dependencies) run only at build time, not while typing in the IDE: they depend on the whole build, and they would run from scratch on every edit (the cost grows
 with the number of features; a test checks that they do not run in the IDE). What they produce is read only at runtime; code does not refer to it.
@@ -839,7 +843,7 @@ naming (`Id`, `{Type}Id`); if the key cannot be found statically, the analyzer s
 | `DW040` | The same persistent name (`[StoredName]`) on more than one class: a row in the inbox or in a batch cannot know which one to be read as. |
 | `DW041` | Warning. The host subscribes to Deedwork telemetry by name: `AddMeter` / `AddSource` with a constant text that starts with "Deedwork." (written out, `const`, `"Deedwork.*"`). Remedy: `tracing.AddDeedwork()` / `metrics.AddDeedwork(o => o.Off(…))` of `Deedwork.OpenTelemetry` (all registered Deedwork packages, typed switch-off; [Telemetry: do not subscribe by name](/telemetry#do-not-subscribe-by-name-dw041-warning)). |
 | `DW042` | A type in the messaging registration that is not a publication or notice: a `typeof` in the `[PublishedTypes]` list (`AddDeedworkRemoteRecipient`) that is not `[Published]`, the source of a mapping (`RemoteRoutes.Map`) is not a publication or its target does not carry `[MessageType]`, the notice of a webhook mapping (`MapDeedworkWebhook`: `Notice<T>`) does not carry `[MessageType]`. A list passed as an array variable is not seen (at startup it is checked against the module's publications). |
-| `DW043` | The shape of a user flow: `Define` is outside the accepted form (a loop, a condition, another call), no `[UserFlow]`, the screen name does not follow the rule or is used twice, the same edge twice, no `Start` or two, two flows with the same name ([Screens standard, 6.1 User flows](/ui-standard#61-user-flows-experimental)). |
+| `DW043` | The shape of a user flow: `Define` is outside the accepted form (a loop, a condition, another call), no `[UserFlow]`, the screen name does not follow the rule or is used twice, two buttons on a screen giving the same name (the same command and target) or two row commands running the same command, the same edge twice, no `Start` or two, two flows with the same name ([Screens standard, 6.1 User flows](/ui-standard#61-user-flows-experimental)). |
 | `DW044` | The types and edges of a user flow: the screen's query or command is of the wrong type, the edge does not exist on that screen, a form field is not in the command or appears twice, the `When` condition cannot be parsed against the row, `Rejected(rule)` is not among the command's rules, the page or title of the id that the confirmation shows is missing. |
 | `DW045` | The graph and values of a user flow: a screen that cannot be reached or that leads nowhere, a required input is not provided by every path that arrives there, a key has a different meaning on two screens, the reserved `run` key is provided. |
 | `DW046` | A secret field (`[Secret]`) in a user flow is needed on another screen: a secret value is not carried in a flow. |
@@ -881,6 +885,7 @@ naming (`Id`, `{Type}Id`); if the key cannot be found statically, the analyzer s
 | `DW083` | The membership chain is deeper than two levels (a member of a member of a member), or a cycle: a member may have members, but no deeper |
 | `DW084` | `Apply` assigns a member's owner id field: a member cannot change owner. To move it, write two events: one removes the member, one creates the new one |
 | `DW085` | `[RequestBudget(seconds)]` is invalid: on a notice (notices are always handled in the background and get no budget), on a type that is not a command or a query, on a `[SystemOnly]` command, or its value is not greater than zero (zero, negative, NaN). One diagnostic per type, the first that matches in this order |
+| `DW086` | Application code calls `SeenVersions.Scope` or `FreshReads.Begin` (or takes it as a method group; a warning). Both are public for screen packages (renderers): the screen opens the seen-version scope (the 409 protection) and the fresh read that skips the cache for the user. Called from the application they can disable or mislead the protection, or make reads skip the cache. Framework and test projects are exempt; someone writing their own renderer who calls them on purpose suppresses with `#pragma warning disable DW086` and writes the reason |
 
 For a test type that breaks a rule on purpose, or a read that a rule does not rely on (DW005), suppress the warning with a narrow `#pragma warning disable DW00x` and write the reason next to it.
 
@@ -921,8 +926,8 @@ outside a request (a background job), the single gate opens a session per call.
 Screens take the user from the request's user (`HttpContext.User`): an action the user cannot run, a create button, a menu
 entry, and a tab are not shown; record-level rules (a record of another branch) hide actions in that row and in the detail too. Hiding
 is a convenience; the server still asks on every command and query and returns 403 to an unauthorized request (its page can be replaced with `AppForbidden`). Because authorization is asked
-by request name, command and query names are unique in the application (checked at startup). A person-bound rule (such as whether the person owns the record) injects
-`ICurrentUser` in the handler and gives it to the rule as a value. The event log keeps who caused the event (`EventLogRow.CausedBy`:
+by request name, command and query names are unique in the application (checked at startup). When the person is business data (who borrowed, who applied), the handler injects
+`ICurrentUser` and gives the value to the rule; "may this person touch this record" (does the person own it) is authorization and is asked in the policy. The event log keeps who caused the event (`EventLogRow.CausedBy`:
 the user's `sub` claim, or `NameIdentifier` if there is none; null if anonymous).
 The request that the single gate is running at that moment is `ICurrentRequest` (`Name`: the same name that authorization is asked with, `AccessContext.Request`, for example
 `GetStudent`). It exists so that a read filter applies the same rule as the gate: for example, the organization filter counts only the organizations of roles that include this request.
@@ -947,6 +952,9 @@ There must be exactly one handler per command. `AddDeedworkCore` collects defini
 without stopping at the first one and reports all of them in a single `CoreStartupException`; id generator problems are reported with the same exception at startup. The build checks the shape of an event (DW028, a build error): more than one `Apply` or `Create` method, a `Create` that does not return an object, an event that touches an `[OutsideEvents]` table.
 The model-dependent check of events (is the `Apply` parameter and the `Create` return value an entity, does the event carry the id of that record, are two
 ids of the same type told apart by name) and the key check of records are done when the model is built, inside `UseDeedworkModel`; when the context is first opened at startup, the error again comes with all of them together.
+When modules in separate projects share one context (the context is in a data project and cannot name the module assemblies), the startup also
+checks the events of every assembly given to `AddDeedworkCore` against the model of the contexts its handlers use; in a deferred setup several
+`UseDeedworkModel` calls add up.
 The kinds of `Outcome` are closed: a new kind of outcome cannot be written outside the framework. The startup and setup exceptions of the core, the screens and messaging derive from `DeedworkStartupException`
 (`CoreStartupException`, `ScreenModelException`, `MessagingStartupException`, `MessagingConfigurationException`; `Errors` carries all the errors);
 the API's setup errors (JSON guards turned off, API or core registration missing) are a plain `InvalidOperationException`.
@@ -1401,7 +1409,7 @@ log 7105 at startup).
 
 ## Packages
 
-The framework is published on NuGet as 22 packages. All of them are released with the same version and depend on each other by exact version, so use them at the same version.
+The framework is published on NuGet as 24 packages. All of them are released with the same version and depend on each other by exact version, so use them at the same version.
 Setup: [Getting started](/getting-started).
 
 ### No strong names

@@ -93,6 +93,7 @@ The help link the compiler shows next to a code opens its page here. The `deedwo
 | [DW083](/rules/DW083) | Error | The membership chain is deeper than two levels |
 | [DW084](/rules/DW084) | Error | Apply changes a member's owner |
 | [DW085](/rules/DW085) | Error | Invalid request budget |
+| [DW086](/rules/DW086) | Warning | Screen-only scope in application code |
 
 ## Other codes
 

@@ -1,6 +1,8 @@
 # Messaging between modules (Deedwork.Messaging)
 
-Modules have separate databases (one can be SQLite, another PostgreSQL); you cannot write to two databases in one transaction. `Deedwork.Messaging`
+Messaging is for the separate-context layout: modules have separate databases (one can be SQLite, another PostgreSQL); you cannot write to two
+databases in one transaction. Modules with rules that must hold together share one context and write in one transaction, even in separate projects
+(the boundary decision: [the `deedwork-design` skill](https://github.com/deedwork/deedwork.github.io/blob/main/ai/deedwork/skills/deedwork-design/SKILL.md)). `Deedwork.Messaging`
 passes what happened in one module to another module or to an external system **without losing it and without running it twice**: a
 publication record written in the same transaction as the event (outbox), a delivery record per recipient, and an inbox with duplicate protection on the receiving
 side.

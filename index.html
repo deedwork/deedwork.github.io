@@ -151,7 +151,7 @@
   #packages .rows > li { padding-block: var(--s-3); }
   #packages .rows__name { font-family: var(--font-mono); font-size: 15px; font-weight: 400; }
   #packages .rows__value { color: var(--ink); }
-  /* 22 rows: two screens on a tablet (layout-v4.md, 1,130 to 1,856); on a phone the names alone, a little more air per row */
+  /* 24 rows: two screens on a tablet (layout-v4.md, 1,130 to 1,856); on a phone the names alone, a little more air per row */
   @media (min-width: 640px) and (max-width: 1023px) { #packages { --h: 2; } }
   /* 1024-1279: two columns too narrow for a long name and its line side by side: the names alone, as on a phone (the full table is
      one link away, /overview#packages) */
@@ -408,9 +408,9 @@
         </div>
       </div>
       <div class="grid" data-moment="counter-rolls">
-        <div class="span-4 stack-2"><p class="t-stat">85</p><p class="muted">analyzer rules, DW001 to DW085</p></div>
+        <div class="span-4 stack-2"><p class="t-stat">86</p><p class="muted">analyzer rules, DW001 to DW086</p></div>
         <div class="span-4 stack-2"><p class="t-stat">71</p><p class="muted">of them errors, which fail the build</p></div>
-        <div class="span-4 stack-2"><p class="t-stat">10</p><p class="muted">warnings, on by default; the other 4 are information or off by default</p></div>
+        <div class="span-4 stack-2"><p class="t-stat">11</p><p class="muted">warnings, on by default; the other 4 are information or off by default</p></div>
       </div>
     </div>
   </section>
@@ -419,7 +419,7 @@
     <div class="wrap">
       <div class="section-head section-head--row">
         <div>
-          <h2 id="packages-h">22 packages, each at the same version</h2>
+          <h2 id="packages-h">24 packages, each at the same version</h2>
           <p>The smallest application takes the core, a database provider and EF Core's matching provider.</p>
         </div>
         <a class="link" href="/overview#packages">Read the package table</a>
@@ -430,6 +430,7 @@
           <li><span class="rows__name">Deedwork.Core.Sqlite</span><span class="rows__value">SQLite support</span></li>
           <li><span class="rows__name">Deedwork.Core.PostgreSql</span><span class="rows__value">PostgreSQL support</span></li>
           <li><span class="rows__name">Deedwork.Core.Http</span><span class="rows__value">The request's user, authorization</span></li>
+          <li><span class="rows__name">Deedwork.Ui</span><span class="rows__value">Screen decisions, no addresses or HTML</span></li>
           <li><span class="rows__name">Deedwork.Core.Web</span><span class="rows__value">Screens from commands and queries</span></li>
           <li><span class="rows__name">Deedwork.Core.Web.DevTools</span><span class="rows__value">Catalog, architecture diagram</span></li>
           <li><span class="rows__name">Deedwork.DevTools.Abstractions</span><span class="rows__value">Add-on contract for dev tools</span></li>
@@ -448,6 +449,7 @@
           <li><span class="rows__name">Deedwork.OpenTelemetry</span><span class="rows__value">Traces and metrics</span></li>
           <li><span class="rows__name">Deedwork.Core.Testing</span><span class="rows__value">The real app, a temporary database</span></li>
           <li><span class="rows__name">Deedwork.Core.Web.Testing</span><span class="rows__value">Screen tests in process</span></li>
+          <li><span class="rows__name">Deedwork.Ui.Testing</span><span class="rows__value">Checks for screen renderers</span></li>
           <li><span class="rows__name">Deedwork.Core.Web.BrowserTesting</span><span class="rows__value">Browser tests, Playwright</span></li>
           <li><span class="rows__name">Deedwork.Messaging.Testing</span><span class="rows__value">Delivery and inbox rounds</span></li>
         </ul>

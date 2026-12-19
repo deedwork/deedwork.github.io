@@ -4,7 +4,7 @@ A coding agent writes with general .NET habits: `db.Add` in the handler, a servi
 project the build rejects these, the rule page says how to fix them, and the build warns when a command's named rule has no scenario. You
 review the result in the application's book.
 
-- **Skills:** nine documents, one per task: slices, screens, messaging, data, tests, diagnostics, the project model.
+- **Skills:** ten documents, one per task: design (module and transaction boundaries), slices, screens, messaging, data, tests, diagnostics, the project model.
 - **Build checks:** each `DW` code has a page with the right fix and the wrong one; errors fail the build, and the fix is in the code.
 - **Scenarios:** given, when, then; each one runs as a test, and the book shows it as a verified example.
 - **The book:** who can do what, in which order, with verified examples, without reading the code.
@@ -27,6 +27,7 @@ correct example that compiles, and links to the pages of this site for details. 
 
 | Skill | When |
 |---|---|
+| [`deedwork-design`](https://github.com/deedwork/deedwork.github.io/blob/main/ai/deedwork/skills/deedwork-design/SKILL.md) | Before code: the rules that must hold together, the transaction boundary, one context or separate contexts, modules and projects |
 | [`deedwork-feature`](https://github.com/deedwork/deedwork.github.io/blob/main/ai/deedwork/skills/deedwork-feature/SKILL.md) | A new command, query, rule, event (vertical slice) |
 | [`deedwork-screens`](https://github.com/deedwork/deedwork.github.io/blob/main/ai/deedwork/skills/deedwork-screens/SKILL.md) | Screen attributes, action, form, picker, task, flow |
 | [`deedwork-messaging`](https://github.com/deedwork/deedwork.github.io/blob/main/ai/deedwork/skills/deedwork-messaging/SKILL.md) | Messaging between modules and with external systems |
@@ -73,7 +74,7 @@ Then add the [project instructions](#project-instructions) below.
 
 Cursor, Codex and other tools read the project's `AGENTS.md`. Link the index of the skills (when, which file) from it:
 <https://github.com/deedwork/deedwork.github.io/blob/main/ai/deedwork/AGENTS.md>. For a copy that does not change under the project, copy
-the `ai/deedwork` folder of the public repository at a release tag (for example `v0.101.0`) into the project and link the copied `AGENTS.md`;
+the `ai/deedwork` folder of the public repository at a release tag (for example `v0.102.0`) into the project and link the copied `AGENTS.md`;
 the skill links inside it are relative, so they work in the copy.
 
 ## What the agent knows, and when
@@ -188,14 +189,14 @@ working directory or above it; with one of them, the import brings `AGENTS.md` i
 
 ## Versions and updates
 
-The plugin's version starts with the version of the framework its skills were written for (`0.101.0`); a corrected copy of the skills for
-the same framework version adds `+skills.N` (for example `0.101.0+skills.1`). Claude Code installs a new copy only when this version changes.
+The plugin's version starts with the version of the framework its skills were written for (`0.102.0`); a corrected copy of the skills for
+the same framework version adds `+skills.N` (for example `0.102.0+skills.1`). Claude Code installs a new copy only when this version changes.
 Auto-update is off by default for this marketplace (as for every marketplace outside Anthropic's own): turn it on in `/plugin`
 (Marketplaces tab), or get the newest copy by hand with `claude plugin marketplace update deedwork` and then
 `claude plugin update deedwork@deedwork`.
 
 To stay on the skills of one framework release, pin the marketplace to that release's tag:
-`claude plugin marketplace add deedwork/deedwork.github.io#v0.101.0`, or `"ref": "v0.101.0"` next to `"repo"` in the JSON above. To move a
+`claude plugin marketplace add deedwork/deedwork.github.io#v0.102.0`, or `"ref": "v0.102.0"` next to `"repo"` in the JSON above. To move a
 pinned project to a newer release, remove the marketplace (`claude plugin marketplace remove deedwork`; this also uninstalls the plugin),
 add it again with the new tag, then install the plugin again. The commands are described in Claude Code's documentation:
 [Install and manage plugins](https://code.claude.com/docs/en/plugins/install).

@@ -51,7 +51,7 @@ change clears it. Anything else is type-level (any change of the read types).
 - **Varies by person** (visibility, price group): name a resolver, the handler receives only its typed key:
   `[Cached(VaryBy = typeof(VisibleOrganizationsScope))]`, `sealed class VisibleOrganizationsScope : ICacheVary<VisibleOrganizations>` with
   `KeyOf(ClaimsPrincipal user)`, key = immutable record; collections in a key are `KeySet<T>`. The handler takes `VisibleOrganizations`
-  in its constructor, never `ICurrentUser`.
+  in its constructor, never `ICurrentUser` (an uncached handler takes it: skill `deedwork-feature`, The current user).
 - **Same rows, per-person values** (price, "is favourite"): a personalizer, `[Cached(Personalize = typeof(PriceList))]` with
   `IPersonalizer<TRow, TInput, TKey, TSelf>`; `Input(TKey key, ct)` sees only the key, `static Apply(row, input)` returns a full row.
 

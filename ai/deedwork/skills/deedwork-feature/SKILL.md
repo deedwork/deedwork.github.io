@@ -1,7 +1,7 @@
 ---
 name: "deedwork-feature"
-description: "Use when adding or changing a command, query or feature (vertical slice) in an app built on the Deedwork framework. Covers the request record, named rule, event with Create/Apply, handler on CommandPipeline, query and list handlers. Gives the do/don't list that keeps every write event-only, rules pure and the single gate (IApp) in charge."
-when_to_use: "New command or query, a new business rule or rejection, a value a command returns, a list with paging, or any code that writes data in a Deedwork module."
+description: "Use when adding or changing a command, query or feature (vertical slice) in an app built on the Deedwork framework. Covers the request record, named rule, event with Create/Apply, handler on CommandPipeline, query and list handlers, the current user (ICurrentUser). Gives the do/don't list that keeps every write event-only, rules pure and the single gate (IApp) in charge."
+when_to_use: "New command or query, a new business rule or rejection, a value a command returns, a list with paging, a handler that needs the signed-in user, or any code that writes data in a Deedwork module."
 metadata:
   author: "Deedwork"
   tags: "vertical slices, commands, queries, business rules, deedwork"
@@ -126,6 +126,74 @@ public sealed class ListBooksHandler(LibraryDbContext db) : IListQueryHandler<Li
 Running it: `await app.Execute(new LendBook(id, "Ada"))` returns an `Outcome` (`Ok`, `Invalid` field errors, `Rejected` with `Code` = rule
 name, `Conflict`, `Forbidden`); `ICommand<T>` returns `Outcome<T>.Ok` with `Value`. `await app.Query(new GetBook(id))` returns the result directly.
 
+## The current user
+
+A handler that needs the person as business data (a borrower, an applicant, "only my loans") takes `ICurrentUser` from its constructor and
+passes the value to the rule, like an id or the time. "May this person touch this record?" is not that case: it is authorization, written
+in the access policy, which the pipeline asks with the records a command touches (`AccessStage.Records`, before the rule's message and a
+409); a query has no record-level question, so its handler filters (the `ListMyLoans` example below) and a cached one varies by it.
+
+- **Policy:** "only the person who placed an order may cancel it". Anyone else gets 403, never sees "the order has already shipped", and
+  the screen hides the button.
+- **Rule:** "a student cannot have a second open application to the same course". The handler finds the student by `user.Id` and passes
+  the rule whether an open application exists; a named rejection, 422.
+- With the default `AllowAll` policy there is no ownership check at all; a web app does not start with it outside
+  development unless `Deedwork:AllowAnonymousEverything=true`.
+
+`user.Id` is the persistent id (the `sub` claim, else `NameIdentifier`), null when nobody is signed in;
+`user.Principal` has the claims. `AddDeedworkCore` registers an anonymous user, `AddDeedworkHttp` the request's user: one singleton that
+reads the user on every call, so the same handler works on screen, API and in tests.
+
+```csharp
+[Label("Borrow book")]
+public record BorrowBook([Label("Book")] BookId BookId) : ICommand;
+
+public static class BorrowBookRule
+{
+    public static readonly Rule KnownPerson = new("Sign in to borrow a book");
+    public static readonly Rule Exists = new("The book does not exist");
+    public static readonly Rule Available = new("The book is already on loan");
+
+    // the person arrives as a value, like ids and time: the rule stays pure
+    public static Decision Decide(BorrowBook cmd, Book? book, string? me) =>
+        me is null ? Decision.Reject(KnownPerson)
+        : book is null || book.WithdrawnAt is not null ? Decision.Reject(Exists)
+        : book.Borrower is not null ? Decision.Reject(Available)
+        : Decision.Emit(new BookLent(cmd.BookId, me));   // the borrower is business data, so the event carries it
+}
+
+public sealed class BorrowBookHandler(CommandPipeline<LibraryDbContext> pipeline, ICurrentUser user) : ICommandHandler<BorrowBook>
+{
+    public Task<Outcome> Handle(BorrowBook cmd, CancellationToken ct = default) => pipeline.Execute(async db =>
+        BorrowBookRule.Decide(cmd, await db.Books.FindAsync([cmd.BookId], ct), user.Id), ct);
+}
+
+[Label("My loans")]
+public record ListMyLoans : IListQuery<BookRow>;
+
+public sealed class ListMyLoansHandler(LibraryDbContext db, ICurrentUser user) : IListQueryHandler<ListMyLoans, BookRow>
+{
+    public IListing<BookRow> Handle(ListMyLoans query)
+    {
+        var me = user.Id;   // null when nobody is signed in: no row matches
+        return Listing.Of(db.Books.AsNoTracking().Where(b => me != null && b.Borrower == me))
+            .OrderBy(b => b.Title)
+            .ThenBy(b => b.BookId)
+            .Select(b => new BookRow(b.BookId, b.Title, b.Borrower, b.Version));
+    }
+}
+```
+
+- **"Who did it" is already recorded.** The pipeline writes the user's id into every event's `CausedBy` in the event log. Add an event
+  field only when the person is business data that is read back (shown, filtered, checked by a rule).
+- **No person is a normal case.** `Id` is null for a visitor, and also in background work under a system identity (a message subscriber,
+  a `[SystemOnly]` command): `ICurrentUser` does not return the system identity, the event log records `system:<name>` itself, and
+  `RunAs.CurrentSystem` gives the name. The rule decides what null means (a named rejection, or no rows in a list).
+- **A batch item runs as the person who started the batch:** `ICurrentUser` returns that person. Your own `ICurrentUser` must return
+  `RunAs.CurrentPerson ?? …` first, or the batch stops with a configuration error.
+- **Tests:** `s.AddSingleton<ICurrentUser>(TestUsers.SignedIn("u-1"))`; the returned user can `SignIn` again or `SignOut` mid-test
+  (skill `deedwork-testing`).
+
 ## Do
 
 - **Write only through events.** New record: the event's `Create()` (`: ICreates<Book>`). Change: the event's `Apply(record)`
@@ -143,8 +211,9 @@ name, `Conflict`, `Forbidden`); `ICommand<T>` returns `Outcome<T>.Ok` with `Valu
 - **Several events:** `Decision.Emit(a, b)`; at most 10 per command (`Decision.MaxEvents`). Work whose size comes from stored data
   (every student of a course) goes to follow-up work, a list from the input goes to a batch: see `deedwork-long-work`.
 - **Guard decisions on absence or counts.** The rule runs outside the transaction; records it loads with tracking are protected, but a count,
-  a projection or "no such row" is not. Before such a read: `await db.DependsOn(id, ct)` (the tag of the id). `FindAsync` that finds nothing is
-  guarded by the framework.
+  a projection or "no such row" is not. Before such a read: `await db.DependsOn(id, ct)` (the tag of the id). The tag moves with every event
+  that has a field of that id type with that value, whichever command or module wrote it and whichever record the event creates or changes;
+  such an event written in between makes the decision a conflict. `FindAsync` that finds nothing is guarded by the framework.
 - **New ids and time are inputs.** `await ids.Next(db, ct)` from `IIdProvider<TId>` (default Guid v7), time from `TimeProvider`
   (`TimeProvider? clock = null`, then `(clock ?? TimeProvider.System).GetUtcNow()`), both passed to `Decide`.
 - **Who may run it** is the access policy's job (`IAccessPolicy`, asked by the gate with the request name), not the handler's.
@@ -166,8 +235,13 @@ name, `Conflict`, `Forbidden`); `ICommand<T>` returns `Outcome<T>.Ok` with `Valu
 | `db.Books.Find(id)` or passing `FindAsync` as a method group | Not intercepted (`DW006`) | `await db.Books.FindAsync([id], ct)` |
 | `FirstOrDefaultAsync(b => b.Number == n)` to prove absence | "Not found" is unguarded (`DW051`) | `DependsOn` first, or a unique index (then a narrow, justified `#pragma`) |
 | Calling a cached query from a handler or rule | The guard cannot see cached input (`DW014`) | Read from `db` in the slice |
-| Calling another handler or pipeline from a handler | Nested commands are refused (`NestedCommandException`) | One command per transaction; chain with follow-up work or messaging |
+| Running another command from a handler (`IApp.Execute`), or calling another handler or pipeline directly | Through the gate the inner command is written in its own transaction and stays even if the outer one is then rejected; inside a unit the framework processes as one transaction (an incoming message, a batch item) it is refused (`NestedCommandException`). A direct call does not build (`DW061`) | One command per transaction; another module's decision method in the same `Decision.Emit` (skill `deedwork-design`); chain with follow-up work or messaging |
 | Database defaults, identity columns, sequences, `now()` | The app generates every value (Deedwork rule) | `IIdProvider<TId>`, `TimeProvider`, values in events |
+| Permission checks in a handler or rule (`if (!user.Principal.IsInRole("Librarian")) return Decision.Reject(…)`, a handmade 403) | The gate already asked the policy before the handler; a second copy drifts, looks like a business rule, and a cached query answers before the handler runs | Grant it in the access policy (`IAccessPolicy`), which the gate asks by request name and again with the records the command touches |
+| `IHttpContextAccessor` / `HttpContext.User` in a handler | No HTTP context in messages, batch items and tests; it skips the batch's person | `ICurrentUser` |
+| `ICurrentUser` as a rule parameter | The rule is no longer pure and needs DI to test | Pass `user.Id` (or the claim you need) as a value |
+| Reading the user in a cached query (`DW013`) | One person's result is served to everyone | `[Cached(VaryBy = …)]` resolver, the handler takes the key (skill `deedwork-caching`) |
+| An event field only to record who ran the command | Duplicates the event log | `CausedBy` is written for every event |
 
 ## Read more
 

@@ -233,6 +233,23 @@ Authorization → static checks → rule → save. For a query: authorization �
 do before the gate is read the input: input that cannot be read (broken JSON, text instead of a number) cannot reach the gate and is a 400, on the screen and in the API alike.
 Every request that can be read goes to the gate; an unauthorized user gets a 403, not a static check error.
 
+### Record ownership is authorization; a person who is business data goes to the rule as a value
+
+"May this person touch this record?" is authorization and is written in the policy. When the person is business data (who borrowed the book,
+who applied, the same person's second application), the handler takes `user.Id` from `ICurrentUser` and gives it to the rule as a value.
+
+- **For a command:** after the rule has decided, and before the rejection message, a conflict (409) and saving, the pipeline asks the policy
+  again with the records the command touches (`AccessStage.Records`; the policy sees every record, its state and its original values).
+  Example: "only the person who placed an order may cancel it" belongs in the policy: anyone else gets a 403 and never sees the message
+  "the order has already shipped"; the screen also hides the button on that row (`AccessStage.Display`).
+- **A rule example:** "a student cannot have a second open application to the same course" is a business rule: the handler finds the student by
+  `user.Id` and gives the rule whether an open application exists; a named rejection, 422 (Enrolment, `ApplyToCourseRule.NoOpenApplication`).
+- **For a query** there is no record-level question: the gate asks about a query by its name only. "Only my own records" is the handler's
+  visibility filter (Enrolment, `Visibility.OwnRecords`); in a cached query the filter's value goes into the cache key (`VaryBy`).
+- **With the default policy (`AllowAll`) there is no ownership check:** the record-level question is never asked. A web application does not
+  start with this default outside development (the last row of the table below); in development, with
+  `Deedwork:AllowAnonymousEverything=true`, or in a setup without a host, anyone can touch any record.
+
 ### What an interface can do
 
 It can hide the button and the menu from someone without authorization (`ScreenAccess`).

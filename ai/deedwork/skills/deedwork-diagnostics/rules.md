@@ -259,7 +259,7 @@ example (wrong → right) where one line can show the rule, and the pages that d
 ## DW043
 
 - Title: User flow shape is invalid
-- Example: an `if` around a screen in `Define` → the screens and edges as plain statements; the branch goes on an edge (`When("condition", target)`)
+- Example: an `if` around a screen in `Define` → the screens and edges as plain statements; the branch goes on an edge (`When("condition", target)`); two buttons on a screen with the same command and target, or two `RowRuns` of the same command → they are submitted by name and cannot be told apart: keep one, or give them different targets or commands
 - Docs: [6.1 User flows](https://deedwork.github.io/ui-standard#61-user-flows-experimental), [At build time](https://deedwork.github.io/ui-standard#at-build-time-error-the-code-does-not-build)
 
 ## DW044
@@ -512,6 +512,12 @@ example (wrong → right) where one line can show the rule, and the pages that d
 
 - Title: Invalid request budget
 - Example: `[RequestBudget(0)] record GetQuote(string Product) : IQuery<Quote?>` → `[RequestBudget(0.5)] record GetQuote(string Product) : IQuery<Quote?>`
+- Docs: [Build-time checks](https://deedwork.github.io/reference#build-time-checks-analyzer-deedworkcoreanalyzers)
+
+## DW086
+
+- Title: Screen-only scope in application code
+- Example: `using (FreshReads.Begin()) course = await app.Query(new GetCourse(id), ct);` in a page → `course = await app.Query(new GetCourse(id), ct);` (the edit form fills itself with a fresh read)
 - Docs: [Build-time checks](https://deedwork.github.io/reference#build-time-checks-analyzer-deedworkcoreanalyzers)
 
 ## DWEXP001
