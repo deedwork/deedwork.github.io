@@ -3,7 +3,7 @@
 Release notes for the framework, newest first. Each release has: **Changed** (visible to consumers; breaking changes are marked), **New**, **Fixed**,
 **Schema** (changes to the framework's tables that need a migration, and a data step where needed), **Internal**. All packages are released with a single version.
 
-## v0.102.0 — the screens' decisions in the new `Deedwork.Ui` package; a test kit for renderers; the design skill (not released yet) {#v0-102-0}
+## v0.102.0 — the screens' decisions in the new `Deedwork.Ui` package; a test kit for renderers; the design skill (released) {#v0-102-0}
 
 **Upgrading:** an application that uses Core.Web raises the package version; `Deedwork.Ui` comes along by itself. Code that writes short
 names compiles unchanged: `global using Deedwork.Ui` comes with the package's `buildTransitive/Deedwork.Ui.targets` file (to turn it off,
